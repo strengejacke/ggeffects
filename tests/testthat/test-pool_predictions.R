@@ -1,5 +1,5 @@
 skip_on_os(c("mac", "solaris"))
-skip_if_not_installed("mice")
+skip_if_not_installed("mice", minimum_version = "3.20.0")
 skip_if_not_installed("emmeans")
 
 test_that("ggeffects, pool predictions with transformed response", {
@@ -15,18 +15,18 @@ test_that("ggeffects, pool predictions with transformed response", {
   })
   expect_equal(
     pool_pre$predicted,
-    c(29.6686, 24.9858, 23.1923),
+    c(29.21163, 25.26198, 23.42827),
     tolerance = 1e-3
   )
   expect_equal(
     pool_pre$conf.low,
-    c(10.812922, 11.334209, 7.76223),
+    c(25.41785, 22.66438, 20.6949),
     tolerance = 1e-3
   )
 })
 
 test_that("pool_predictions correctly computes Barnard-Rubin degrees of freedom (#679)", {
-  skip_if_not_installed("mice")
+  skip_if_not_installed("mice", minimum_version = "3.20.0")
 
   data("nhanes2", package = "mice")
   set.seed(123)
@@ -89,7 +89,7 @@ test_that("pool_predictions CIs do not inflate with large between-level variance
 })
 
 test_that("pool_comparisons correctly computes and applies pooled_df (#679)", {
-  skip_if_not_installed("mice")
+  skip_if_not_installed("mice", minimum_version = "3.20.0")
 
   data("nhanes2", package = "mice")
   set.seed(123)

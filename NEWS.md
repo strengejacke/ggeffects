@@ -1,4 +1,4 @@
-# ggeffects 2.3.3
+# ggeffects 2.4.0
 
 ## New features
 
