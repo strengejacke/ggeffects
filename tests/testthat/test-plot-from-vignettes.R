@@ -47,7 +47,10 @@ test_that("plot, vignette", {
   )
 
   # for four variables, automatic facetting and integrated panel
-  dat <- predict_response(fit, terms = c("c12hour", "c172code", "c161sex", "neg_c_7"))
+  dat <- predict_response(
+    fit,
+    terms = c("c12hour", "c172code", "c161sex", "neg_c_7")
+  )
   # use 'one_plot = FALSE' for returning multiple single plots
   vdiffr::expect_doppelganger(
     "Vignette-plotintro-7",
@@ -90,9 +93,15 @@ test_that("plot, vignette introduction", {
     plot(pr) + ggplot2::theme(legend.position = "bottom")
   )
   # fit model with 5-way-interaction
-  fit <- lm(neg_c_7 ~ c12hour * barthtot * c161sex * c172code * e42dep, data = efc)
+  fit <- lm(
+    neg_c_7 ~ c12hour * barthtot * c161sex * c172code * e42dep,
+    data = efc
+  )
   # adjusted predictions for all 5 interaction terms
-  pr <- suppressWarnings(predict_response(fit, c("c12hour", "barthtot", "c161sex", "c172code", "e42dep"))) # nolint
+  pr <- suppressWarnings(predict_response(
+    fit,
+    c("c12hour", "barthtot", "c161sex", "c172code", "e42dep")
+  )) # nolint
   vdiffr::expect_doppelganger(
     "Vignette-introduction-5-way-1",
     plot(pr)
