@@ -469,7 +469,8 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
 
   # when group variable is numeric (like mean +/- SD), we need to preserve
   # numeric values
-  if (show_data && isTRUE(attr(x, "continuous.group"))) {
+  continuous_group_colors <- show_data && isTRUE(attr(x, "continuous.group"))
+  if (continuous_group_colors) {
     x$group_col <- as.numeric(as.character(x$group))
   } else {
     x$group_col <- x$group
@@ -515,6 +516,11 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
     )
     # we just have one color, so we set different colors inside geom, not as aes
     single_color <- TRUE
+  }
+
+  # retain grouping for dodging when the color scale is continuous
+  if (x_is_factor && has_groups && continuous_group_colors) {
+    aes_args$group <- str2lang("group")
   }
 
   ggplot_aes <- do.call(ggplot2::aes, args = aes_args)
