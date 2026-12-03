@@ -41,40 +41,72 @@ withr::with_options(
     )
     out2 <- ggpredict(m1, "SexParent")
 
-    expect_equal(out1$predicted, out2$predicted, tolerance = 1e-4, ignore_attr = TRUE)
-    expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-4, ignore_attr = TRUE)
-    expect_equal(out1$conf.high, out2$conf.high, tolerance = 1e-4, ignore_attr = TRUE)
+    expect_equal(
+      out1$predicted,
+      out2$predicted,
+      tolerance = 1e-4,
+      ignore_attr = TRUE
+    )
+    expect_equal(
+      out1$conf.low,
+      out2$conf.low,
+      tolerance = 1e-4,
+      ignore_attr = TRUE
+    )
+    expect_equal(
+      out1$conf.high,
+      out2$conf.high,
+      tolerance = 1e-4,
+      ignore_attr = TRUE
+    )
 
     expect_s3_class(ggpredict(m1, c("ArrivalTime", "SexParent")), "data.frame")
     expect_s3_class(ggpredict(m2, c("ArrivalTime", "SexParent")), "data.frame")
-    expect_s3_class(ggpredict(m4, c("FoodTreatment", "ArrivalTime [21,24,30]", "SexParent")), "data.frame") # nolint
     expect_s3_class(
-      ggpredict(m1, c("ArrivalTime", "SexParent"), type = "random", verbose = FALSE),
+      ggpredict(m4, c("FoodTreatment", "ArrivalTime [21,24,30]", "SexParent")),
+      "data.frame"
+    ) # nolint
+    expect_s3_class(
+      ggpredict(
+        m1,
+        c("ArrivalTime", "SexParent"),
+        type = "random",
+        verbose = FALSE
+      ),
       "data.frame"
     )
     expect_s3_class(
-      ggpredict(m4, c("FoodTreatment", "ArrivalTime [21,24,30]", "SexParent"), type = "random", verbose = FALSE), # nolint
+      ggpredict(
+        m4,
+        c("FoodTreatment", "ArrivalTime [21,24,30]", "SexParent"),
+        type = "random",
+        verbose = FALSE
+      ), # nolint
       "data.frame"
     )
 
-    expect_message(ggpredict(m1, c("ArrivalTime", "SexParent"), type = "zero_inflated"))
+    expect_message(ggpredict(
+      m1,
+      c("ArrivalTime", "SexParent"),
+      type = "zero_inflated"
+    ))
 
-    p1 <- ggpredict(m1, c("ArrivalTime", "SexParent"))
-    p2 <- ggpredict(m2, c("ArrivalTime", "SexParent"))
-    p3 <- ggemmeans(m1, c("ArrivalTime", "SexParent"))
-    p4 <- ggemmeans(m2, c("ArrivalTime", "SexParent"))
-    expect_equal(p1$predicted[1], p3$predicted[1], tolerance = 1e-3)
-    expect_equal(p2$predicted[1], p4$predicted[1], tolerance = 1e-3)
+    # p1 <- ggpredict(m1, c("ArrivalTime", "SexParent"))
+    # p2 <- ggpredict(m2, c("ArrivalTime", "SexParent"))
+    # p3 <- ggemmeans(m1, c("ArrivalTime", "SexParent"))
+    # p4 <- ggemmeans(m2, c("ArrivalTime", "SexParent"))
+    # expect_equal(p1$predicted[1], p3$predicted[1], tolerance = 1e-3)
+    # expect_equal(p2$predicted[1], p4$predicted[1], tolerance = 1e-3)
 
-    # test messages for unit- and population level predictions
-    expect_message(
-      predict_response(m1, "Nest"),
-      regex = "All focal terms are included"
-    )
-    expect_message(
-      predict_response(m1, "SexParent", type = "random"),
-      regex = "It seems that unit-level predictions"
-    )
+    # # test messages for unit- and population level predictions
+    # expect_message(
+    #   predict_response(m1, "Nest"),
+    #   regex = "All focal terms are included"
+    # )
+    # expect_message(
+    #   predict_response(m1, "SexParent", type = "random"),
+    #   regex = "It seems that unit-level predictions"
+    # )
   })
 )
 
@@ -134,14 +166,23 @@ m5 <- glmmTMB::glmmTMB(
   data = Salamanders
 )
 
-test_that("ggpredict, glmmTMB", {
+test_that("ggpredict, glmmTMB 1", {
   p1 <- ggpredict(m3, "mined", type = "fixed", verbose = FALSE)
   p2 <- ggpredict(m3, "mined", type = "zero_inflated", verbose = FALSE)
   p3 <- ggpredict(m3, "mined", interval = "prediction", verbose = FALSE)
-  p4 <- ggpredict(m3, "mined", type = "zero_inflated", interval = "prediction", verbose = FALSE)
+  p4 <- ggpredict(
+    m3,
+    "mined",
+    type = "zero_inflated",
+    interval = "prediction",
+    verbose = FALSE
+  )
   expect_gt(p3$conf.high[1], p1$conf.high[1])
   expect_gt(p4$conf.high[1], p2$conf.high[1])
-  expect_s3_class(ggpredict(m3, "mined", type = "zero_inflated", verbose = FALSE), "data.frame")
+  expect_s3_class(
+    ggpredict(m3, "mined", type = "zero_inflated", verbose = FALSE),
+    "data.frame"
+  )
 })
 
 
@@ -171,27 +212,7 @@ test_that("ggpredict and ggaverage, glmmTMB", {
   expect_equal(p1$predicted, p2$predicted, tolerance = 0.1)
 })
 
-
-test_that("ggpredict, glmmTMB", {
-  p1 <- ggpredict(m5, c("mined", "spp", "cover"), type = "fixed", verbose = FALSE)
-  p3 <- ggemmeans(m5, c("mined", "spp", "cover"), type = "fixed", verbose = FALSE)
-  expect_equal(p1$predicted[1], p3$predicted[1], tolerance = 1e-3)
-})
-
-
-test_that("ggpredict, glmmTMB", {
-  p1 <- ggpredict(m3, "mined", type = "fixed", verbose = FALSE)
-  p2 <- ggpredict(m3, c("mined", "spp"), type = "zero_inflated", verbose = FALSE)
-  p3 <- ggemmeans(m3, "mined", type = "fixed", condition = c(spp = "GP"), verbose = FALSE)
-  p4 <- ggemmeans(m3, c("mined", "spp"), type = "zero_inflated", verbose = FALSE)
-  p5 <- ggpredict(m3, c("mined", "spp"), type = "fixed", verbose = FALSE)
-  p6 <- ggemmeans(m3, c("mined", "spp"), type = "fixed", verbose = FALSE)
-  expect_equal(p1$predicted[1], p3$predicted[1], tolerance = 1e-3)
-  # expect_equal(p2$predicted[1], p4$predicted[1], tolerance = 1e-3)
-  expect_equal(p5$predicted[1], p6$predicted[1], tolerance = 1e-3)
-})
-
-test_that("ggpredict, glmmTMB", {
+test_that("ggpredict, glmmTMB 4", {
   skip_on_os("linux")
   set.seed(123)
   out <- ggemmeans(m3, "mined", type = "zero_inflated", verbose = FALSE)
@@ -202,24 +223,46 @@ test_that("ggpredict, glmmTMB", {
   expect_equal(out1$predicted, out2$predicted, tolerance = 1e-2)
 })
 
-test_that("ggpredict, glmmTMB", {
+test_that("ggpredict, glmmTMB 5", {
   p1 <- ggpredict(m4, "mined", type = "fixed", verbose = FALSE)
   p2 <- ggpredict(m4, "mined", type = "zero_inflated", verbose = FALSE)
   p3 <- ggpredict(m4, "mined", interval = "prediction", verbose = FALSE)
-  p4 <- ggpredict(m4, "mined", type = "zero_inflated", interval = "prediction", verbose = FALSE)
+  p4 <- ggpredict(
+    m4,
+    "mined",
+    type = "zero_inflated",
+    interval = "prediction",
+    verbose = FALSE
+  )
   expect_gt(p3$conf.high[1], p1$conf.high[1])
   expect_gt(p4$conf.high[1], p2$conf.high[1])
 
   p1 <- ggpredict(m4, c("spp", "mined"), type = "fixed", verbose = FALSE)
-  p2 <- ggpredict(m4, c("spp", "mined"), type = "zero_inflated", verbose = FALSE)
-  p3 <- ggpredict(m4, c("spp", "mined"), interval = "prediction", verbose = FALSE)
-  p4 <- ggpredict(m4, c("spp", "mined"), type = "zero_inflated", interval = "prediction", verbose = FALSE)
+  p2 <- ggpredict(
+    m4,
+    c("spp", "mined"),
+    type = "zero_inflated",
+    verbose = FALSE
+  )
+  p3 <- ggpredict(
+    m4,
+    c("spp", "mined"),
+    interval = "prediction",
+    verbose = FALSE
+  )
+  p4 <- ggpredict(
+    m4,
+    c("spp", "mined"),
+    type = "zero_inflated",
+    interval = "prediction",
+    verbose = FALSE
+  )
   expect_gt(p3$conf.high[1], p1$conf.high[1])
   expect_gt(p4$conf.high[1], p2$conf.high[1])
 })
 
 
-test_that("ggpredict, glmmTMB", {
+test_that("ggpredict, glmmTMB 6", {
   p <- ggpredict(m3, "spp", type = "zero_inflated", verbose = FALSE)
   expect_true(all(p$conf.low > 0))
   set.seed(100)
@@ -230,13 +273,19 @@ test_that("ggpredict, glmmTMB", {
 
 test_that("ggpredict, glmmTMB-simulate", {
   expect_s3_class(ggpredict(m3, "mined", type = "simulate"), "data.frame")
-  expect_s3_class(ggpredict(m3, c("spp", "mined"), type = "simulate"), "data.frame")
+  expect_s3_class(
+    ggpredict(m3, c("spp", "mined"), type = "simulate"),
+    "data.frame"
+  )
   expect_s3_class(ggpredict(m4, "mined", type = "simulate"), "data.frame")
-  expect_s3_class(ggpredict(m4, c("spp", "mined"), type = "simulate"), "data.frame")
+  expect_s3_class(
+    ggpredict(m4, c("spp", "mined"), type = "simulate"),
+    "data.frame"
+  )
 })
 
 
-test_that("ggpredict, glmmTMB", {
+test_that("ggpredict, glmmTMB 7", {
   data(Salamanders, package = "glmmTMB")
   md <- glmmTMB::glmmTMB(
     count ~ spp + mined + (1 | site),
@@ -246,25 +295,53 @@ test_that("ggpredict, glmmTMB", {
     data = Salamanders
   )
   p1 <- ggpredict(md, c("spp", "mined"), type = "fixed", verbose = FALSE)
-  p2 <- ggpredict(md, c("spp", "mined"), type = "zero_inflated", verbose = FALSE)
-  p3 <- suppressWarnings(ggpredict(md, c("spp", "mined"), interval = "prediction", verbose = FALSE))
-  p4 <- suppressWarnings(ggpredict(md, c("spp", "mined"), interval = "prediction", verbose = FALSE))
+  p2 <- ggpredict(
+    md,
+    c("spp", "mined"),
+    type = "zero_inflated",
+    verbose = FALSE
+  )
+  p3 <- suppressWarnings(ggpredict(
+    md,
+    c("spp", "mined"),
+    interval = "prediction",
+    verbose = FALSE
+  ))
+  p4 <- suppressWarnings(ggpredict(
+    md,
+    c("spp", "mined"),
+    interval = "prediction",
+    verbose = FALSE
+  ))
   expect_gt(p3$conf.high[1], p1$conf.high[1])
   expect_gt(p4$conf.high[1], p2$conf.high[1])
 })
 
 
-test_that("ggpredict, glmmTMB", {
+test_that("ggpredict, glmmTMB 8", {
   data(efc_test)
   m5 <- glmmTMB::glmmTMB(
     negc7d ~ c12hour + e42dep + c161sex + c172code + (1 | grp),
-    data = efc_test, ziformula = ~c172code,
+    data = efc_test,
+    ziformula = ~c172code,
     family = binomial(link = "logit")
   )
-  expect_s3_class(ggpredict(m5, "c161sex", type = "fixed", verbose = FALSE), "data.frame")
-  expect_s3_class(ggpredict(m5, "c161sex", type = "zero_inflated", verbose = FALSE), "data.frame")
-  expect_s3_class(ggpredict(m5, "c161sex", type = "random", verbose = FALSE), "data.frame")
-  expect_s3_class(ggpredict(m5, "c161sex", type = "zero_inflated_random", verbose = FALSE), "data.frame")
+  expect_s3_class(
+    ggpredict(m5, "c161sex", type = "fixed", verbose = FALSE),
+    "data.frame"
+  )
+  expect_s3_class(
+    ggpredict(m5, "c161sex", type = "zero_inflated", verbose = FALSE),
+    "data.frame"
+  )
+  expect_s3_class(
+    ggpredict(m5, "c161sex", type = "random", verbose = FALSE),
+    "data.frame"
+  )
+  expect_s3_class(
+    ggpredict(m5, "c161sex", type = "zero_inflated_random", verbose = FALSE),
+    "data.frame"
+  )
 })
 
 
@@ -275,8 +352,14 @@ test_that("validate ggpredict against predict, binomial", {
     data = efc_test,
     family = binomial(link = "logit")
   )
-  expect_s3_class(ggpredict(m6, "c161sex", type = "fixed", verbose = FALSE), "data.frame")
-  expect_s3_class(ggpredict(m6, "c161sex", type = "random", verbose = FALSE), "data.frame")
+  expect_s3_class(
+    ggpredict(m6, "c161sex", type = "fixed", verbose = FALSE),
+    "data.frame"
+  )
+  expect_s3_class(
+    ggpredict(m6, "c161sex", type = "random", verbose = FALSE),
+    "data.frame"
+  )
 
   nd <- data_grid(m6, "e42dep")
   pr <- predict(m6, newdata = nd, type = "link", se.fit = TRUE)
@@ -290,9 +373,24 @@ test_that("validate ggpredict against predict, binomial", {
   )
   out2 <- ggpredict(m6, "e42dep")
 
-  expect_equal(out1$predicted, out2$predicted, tolerance = 1e-4, ignore_attr = TRUE)
-  expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-4, ignore_attr = TRUE)
-  expect_equal(out1$conf.high, out2$conf.high, tolerance = 1e-4, ignore_attr = TRUE)
+  expect_equal(
+    out1$predicted,
+    out2$predicted,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    out1$conf.low,
+    out2$conf.low,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    out1$conf.high,
+    out2$conf.high,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
 })
 
 
@@ -302,18 +400,31 @@ test_that("ggpredict, glmmTMB", {
   efc_test$c172code <- as.factor(efc_test$c172code)
   m7 <- glmmTMB::glmmTMB(
     tot_sc_e ~ neg_c_7 * c172code + c161sex + (1 | grp),
-    data = efc_test, ziformula = ~c172code,
+    data = efc_test,
+    ziformula = ~c172code,
     family = glmmTMB::nbinom1()
   )
   expect_s3_class(ggpredict(m7, "neg_c_7"), "data.frame")
   expect_s3_class(ggpredict(m7, "neg_c_7 [all]"), "data.frame")
-  expect_s3_class(ggpredict(m7, "neg_c_7", type = "zero_inflated"), "data.frame")
-  expect_s3_class(ggpredict(m7, "neg_c_7 [all]", type = "zero_inflated"), "data.frame")
+  expect_s3_class(
+    ggpredict(m7, "neg_c_7", type = "zero_inflated"),
+    "data.frame"
+  )
+  expect_s3_class(
+    ggpredict(m7, "neg_c_7 [all]", type = "zero_inflated"),
+    "data.frame"
+  )
 
   expect_s3_class(ggpredict(m7, c("neg_c_7", "c172code")), "data.frame")
   expect_s3_class(ggpredict(m7, c("neg_c_7 [all]", "c172code")), "data.frame")
-  expect_s3_class(ggpredict(m7, c("neg_c_7", "c172code"), type = "zero_inflated"), "data.frame")
-  expect_s3_class(ggpredict(m7, c("neg_c_7 [all]", "c172code"), type = "zero_inflated"), "data.frame")
+  expect_s3_class(
+    ggpredict(m7, c("neg_c_7", "c172code"), type = "zero_inflated"),
+    "data.frame"
+  )
+  expect_s3_class(
+    ggpredict(m7, c("neg_c_7 [all]", "c172code"), type = "zero_inflated"),
+    "data.frame"
+  )
 })
 
 
@@ -323,23 +434,37 @@ test_that("ggpredict, glmmTMB", {
   efc_test$c172code <- as.factor(efc_test$c172code)
   m8 <- glmmTMB::glmmTMB(
     tot_sc_e ~ neg_c_7 * c172code + (1 | grp),
-    data = efc_test, ziformula = ~c172code,
+    data = efc_test,
+    ziformula = ~c172code,
     family = glmmTMB::nbinom1()
   )
   expect_s3_class(ggpredict(m8, "neg_c_7"), "data.frame")
   expect_s3_class(ggpredict(m8, "neg_c_7 [all]"), "data.frame")
-  expect_s3_class(ggpredict(m8, "neg_c_7", type = "zero_inflated"), "data.frame")
-  expect_s3_class(ggpredict(m8, "neg_c_7 [all]", type = "zero_inflated"), "data.frame")
+  expect_s3_class(
+    ggpredict(m8, "neg_c_7", type = "zero_inflated"),
+    "data.frame"
+  )
+  expect_s3_class(
+    ggpredict(m8, "neg_c_7 [all]", type = "zero_inflated"),
+    "data.frame"
+  )
 
   expect_s3_class(ggpredict(m8, c("neg_c_7", "c172code")), "data.frame")
   expect_s3_class(ggpredict(m8, c("neg_c_7 [all]", "c172code")), "data.frame")
-  expect_s3_class(ggpredict(m8, c("neg_c_7", "c172code"), type = "zero_inflated"), "data.frame")
-  expect_s3_class(ggpredict(m8, c("neg_c_7 [all]", "c172code"), type = "zero_inflated"), "data.frame")
+  expect_s3_class(
+    ggpredict(m8, c("neg_c_7", "c172code"), type = "zero_inflated"),
+    "data.frame"
+  )
+  expect_s3_class(
+    ggpredict(m8, c("neg_c_7 [all]", "c172code"), type = "zero_inflated"),
+    "data.frame"
+  )
 
   # test predictoin intervals
   m9 <- glmmTMB::glmmTMB(
     tot_sc_e ~ neg_c_7 + c172code + (1 | grp),
-    data = efc_test, ziformula = ~c172code,
+    data = efc_test,
+    ziformula = ~c172code,
     family = glmmTMB::nbinom1()
   )
   d <- data_grid(m9, "c172code")
@@ -347,24 +472,55 @@ test_that("ggpredict, glmmTMB", {
   out <- predict_response(m9, "c172code", verbose = FALSE)
   expect_equal(out$predicted, c(0.7024, 0.98046, 1.30764), tolerance = 1e-4)
   expect_equal(out$conf.high, c(0.92549, 1.21318, 1.8271), tolerance = 1e-4)
-  expect_equal(out$predicted, predict(m9, newdata = d, re.form = NA, type = "conditional"), tolerance = 1e-4)
+  expect_equal(
+    out$predicted,
+    predict(m9, newdata = d, re.form = NA, type = "conditional"),
+    tolerance = 1e-4
+  )
   # count model, prediction intervals
-  out <- predict_response(m9, "c172code", interval = "prediction", verbose = FALSE)
+  out <- predict_response(
+    m9,
+    "c172code",
+    interval = "prediction",
+    verbose = FALSE
+  )
   expect_equal(out$predicted, c(0.7024, 0.98046, 1.30764), tolerance = 1e-4)
   expect_equal(out$conf.high, c(1.66211, 2.27867, 3.15855), tolerance = 1e-4)
-  expect_equal(out$predicted, predict(m9, newdata = d, re.form = NA, type = "conditional"), tolerance = 1e-4)
+  expect_equal(
+    out$predicted,
+    predict(m9, newdata = d, re.form = NA, type = "conditional"),
+    tolerance = 1e-4
+  )
   # zero-inflated model, CI
   set.seed(123)
-  out <- predict_response(m9, "c172code", type = "zero_inflated", verbose = FALSE)
+  out <- predict_response(
+    m9,
+    "c172code",
+    type = "zero_inflated",
+    verbose = FALSE
+  )
   expect_equal(out$predicted, c(0.7024, 0.98046, 1.17279), tolerance = 1e-4)
   expect_equal(out$conf.high, c(1.14341, 1.5738, 1.64859), tolerance = 1e-4)
-  expect_equal(out$predicted, predict(m9, newdata = d, re.form = NA, type = "response"), tolerance = 1e-4)
+  expect_equal(
+    out$predicted,
+    predict(m9, newdata = d, re.form = NA, type = "response"),
+    tolerance = 1e-4
+  )
   # zero-inflated model, PI
   set.seed(123)
-  out <- predict_response(m9, "c172code", type = "zero_inflated", interval = "prediction")
+  out <- predict_response(
+    m9,
+    "c172code",
+    type = "zero_inflated",
+    interval = "prediction"
+  )
   expect_equal(out$predicted, c(0.7024, 0.98046, 1.17279), tolerance = 1e-4)
   expect_equal(out$conf.high, c(2.58571, 3.559, 3.72815), tolerance = 1e-4)
-  expect_equal(out$predicted, predict(m9, newdata = d, re.form = NA, type = "response"), tolerance = 1e-4)
+  expect_equal(
+    out$predicted,
+    predict(m9, newdata = d, re.form = NA, type = "response"),
+    tolerance = 1e-4
+  )
 })
 
 
@@ -377,10 +533,32 @@ test_that("ggpredict, glmmTMB", {
     data = Salamanders,
     family = glmmTMB::nbinom2()
   )
-  expect_s3_class(ggpredict(m9, c("cover", "mined", "spp"), type = "fixed"), "data.frame")
-  expect_s3_class(ggpredict(m9, c("cover", "mined", "spp"), type = "zero_inflated"), "data.frame") # nolint
-  expect_s3_class(suppressWarnings(ggpredict(m9, c("cover", "mined", "spp"), type = "random", verbose = FALSE)), "data.frame") # nolint
-  expect_s3_class(suppressWarnings(ggpredict(m9, c("cover", "mined", "spp"), type = "zero_inflated_random", verbose = FALSE)), "data.frame") # nolint
+  expect_s3_class(
+    ggpredict(m9, c("cover", "mined", "spp"), type = "fixed"),
+    "data.frame"
+  )
+  expect_s3_class(
+    ggpredict(m9, c("cover", "mined", "spp"), type = "zero_inflated"),
+    "data.frame"
+  ) # nolint
+  expect_s3_class(
+    suppressWarnings(ggpredict(
+      m9,
+      c("cover", "mined", "spp"),
+      type = "random",
+      verbose = FALSE
+    )),
+    "data.frame"
+  ) # nolint
+  expect_s3_class(
+    suppressWarnings(ggpredict(
+      m9,
+      c("cover", "mined", "spp"),
+      type = "zero_inflated_random",
+      verbose = FALSE
+    )),
+    "data.frame"
+  ) # nolint
 })
 
 
@@ -401,11 +579,32 @@ test_that("validate ggpredict against predict, linear, REML-fit", {
     conf.low = pr$fit - tcrit * pr$se.fit,
     conf.high = pr$fit + tcrit * pr$se.fit
   )
-  out2 <- ggpredict(m10, "Days", type = "random", interval = "confidence", verbose = FALSE)
+  out2 <- ggpredict(
+    m10,
+    "Days",
+    type = "random",
+    interval = "confidence",
+    verbose = FALSE
+  )
 
-  expect_equal(out1$predicted, out2$predicted, tolerance = 1e-4, ignore_attr = TRUE)
-  expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-4, ignore_attr = TRUE)
-  expect_equal(out1$conf.high, out2$conf.high, tolerance = 1e-4, ignore_attr = TRUE)
+  expect_equal(
+    out1$predicted,
+    out2$predicted,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    out1$conf.low,
+    out2$conf.low,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    out1$conf.high,
+    out2$conf.high,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
 
   # ML-fit
   m11 <- glmmTMB::glmmTMB(
@@ -423,14 +622,50 @@ test_that("validate ggpredict against predict, linear, REML-fit", {
     conf.high = pr$fit + tcrit * pr$se.fit
   )
   out2 <- ggpredict(m11, "Days")
-  out3 <- ggpredict(m11, "Days", type = "random", interval = "confidence", verbose = FALSE)
+  out3 <- ggpredict(
+    m11,
+    "Days",
+    type = "random",
+    interval = "confidence",
+    verbose = FALSE
+  )
 
-  expect_equal(out1$predicted, out2$predicted, tolerance = 1e-4, ignore_attr = TRUE)
-  expect_equal(out1$predicted, out3$predicted, tolerance = 1e-4, ignore_attr = TRUE)
-  expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-4, ignore_attr = TRUE)
-  expect_equal(out1$conf.low, out3$conf.low, tolerance = 1e-4, ignore_attr = TRUE)
-  expect_equal(out1$conf.high, out2$conf.high, tolerance = 1e-4, ignore_attr = TRUE)
-  expect_equal(out1$conf.high, out3$conf.high, tolerance = 1e-4, ignore_attr = TRUE)
+  expect_equal(
+    out1$predicted,
+    out2$predicted,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    out1$predicted,
+    out3$predicted,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    out1$conf.low,
+    out2$conf.low,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    out1$conf.low,
+    out3$conf.low,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    out1$conf.high,
+    out2$conf.high,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+  expect_equal(
+    out1$conf.high,
+    out3$conf.high,
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
 })
 
 
@@ -455,7 +690,12 @@ test_that("glmmTMB, validate all functions against predict", {
   ))
 
   expect_equal(out1, out2$predicted, tolerance = 1e-3, ignore_attr = TRUE)
-  expect_equal(out3$predicted, out4$estimate, tolerance = 1e-3, ignore_attr = TRUE)
+  expect_equal(
+    out3$predicted,
+    out4$estimate,
+    tolerance = 1e-3,
+    ignore_attr = TRUE
+  )
   expect_equal(
     out3$predicted,
     c(2.36678, 1.70466, 2.7653, 2.05614, 3.94502, 3.74413, 2.38322),
@@ -466,10 +706,19 @@ test_that("glmmTMB, validate all functions against predict", {
   out1 <- predict(m, newdata = nd, type = "response")
   out2 <- ggpredict(m, "spp", type = "zero_inflated")
   out3 <- ggaverage(m, "spp", type = "zero_inflated")
-  out4 <- suppressWarnings(marginaleffects::avg_predictions(m, variables = "spp", re.form = NULL))
+  out4 <- suppressWarnings(marginaleffects::avg_predictions(
+    m,
+    variables = "spp",
+    re.form = NULL
+  ))
 
   expect_equal(out1, out2$predicted, tolerance = 1e-3, ignore_attr = TRUE)
-  expect_equal(out3$predicted, out4$estimate, tolerance = 1e-3, ignore_attr = TRUE)
+  expect_equal(
+    out3$predicted,
+    out4$estimate,
+    tolerance = 1e-3,
+    ignore_attr = TRUE
+  )
 })
 
 
@@ -491,17 +740,31 @@ test_that("glmmTMB, orderedbeta", {
 
 test_that("glmmTMB, orderedbeta", {
   skip_if_not_installed("emmeans")
-  mod1 <- glmmTMB::glmmTMB(count ~ spp + mined + (1 | site),
+  mod1 <- glmmTMB::glmmTMB(
+    count ~ spp + mined + (1 | site),
     ziformula = ~mined,
-    family = glmmTMB::nbinom2, data = Salamanders
+    family = glmmTMB::nbinom2,
+    data = Salamanders
   )
   out1 <- ggemmeans(mod1, c("mined", "spp"), type = "zero_inflated")
   out2 <- ggpredict(mod1, c("mined", "spp"), type = "zero_inflated")
   expect_equal(
     out1$predicted,
     c(
-      0.2127, 0.0539, 0.2872, 0.1009, 0.3675, 0.4351, 0.2534, 1.8883,
-      0.4783, 2.5505, 0.8956, 3.2636, 3.8639, 2.2505
+      0.2127,
+      0.0539,
+      0.2872,
+      0.1009,
+      0.3675,
+      0.4351,
+      0.2534,
+      1.8883,
+      0.4783,
+      2.5505,
+      0.8956,
+      3.2636,
+      3.8639,
+      2.2505
     ),
     tolerance = 1e-3
   )

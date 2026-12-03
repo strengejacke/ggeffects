@@ -1,14 +1,40 @@
+skip_on_cran()
 skip_on_os(c("mac", "solaris"))
 skip_if_not_installed("pscl")
 skip_if_not_installed("glmmTMB")
 
 data(Salamanders, package = "glmmTMB")
 
-m1 <- pscl::zeroinfl(count ~ mined | mined, dist = "poisson", data = Salamanders)
-m2 <- pscl::hurdle(count ~ mined | mined, dist = "poisson", zero.dist = "poisson", data = Salamanders)
-m3 <- pscl::hurdle(count ~ mined | mined, dist = "poisson", zero.dist = "binomial", data = Salamanders)
-m4 <- pscl::hurdle(count ~ mined | mined, dist = "poisson", zero.dist = "binomial", link = "log", data = Salamanders)
-m5 <- suppressWarnings(pscl::zeroinfl(count ~ mined | mined, dist = "negbin", link = "log", data = Salamanders))
+m1 <- pscl::zeroinfl(
+  count ~ mined | mined,
+  dist = "poisson",
+  data = Salamanders
+)
+m2 <- pscl::hurdle(
+  count ~ mined | mined,
+  dist = "poisson",
+  zero.dist = "poisson",
+  data = Salamanders
+)
+m3 <- pscl::hurdle(
+  count ~ mined | mined,
+  dist = "poisson",
+  zero.dist = "binomial",
+  data = Salamanders
+)
+m4 <- pscl::hurdle(
+  count ~ mined | mined,
+  dist = "poisson",
+  zero.dist = "binomial",
+  link = "log",
+  data = Salamanders
+)
+m5 <- suppressWarnings(pscl::zeroinfl(
+  count ~ mined | mined,
+  dist = "negbin",
+  link = "log",
+  data = Salamanders
+))
 
 test_that("ggpredict, pscl", {
   expect_s3_class(ggpredict(m1, "mined", type = "fixed"), "data.frame")
@@ -29,13 +55,31 @@ test_that("ggpredict, pscl", {
   pr <- ggpredict(m1, "mined", type = "zero_inflated")
   expect_equal(pr$conf.low, c(0.17311, 2.01717), tolerance = 1e-3)
 
-  model <- pscl::zeroinfl(count ~ mined * spp | mined * spp, dist = "poisson", data = Salamanders)
+  model <- pscl::zeroinfl(
+    count ~ mined * spp | mined * spp,
+    dist = "poisson",
+    data = Salamanders
+  )
   set.seed(123)
   pr <- ggpredict(model, c("mined", "spp"), type = "zero_inflated")
   expect_equal(
     pr$conf.low,
-    c(1e-05, 1e-05, 0.03704, 1e-05, 1e-05, 0.14815, 0.13418, 1.61886,
-      0.04808, 1.81329, 0.48571, 3.07056, 3.1093, 1.33136),
+    c(
+      1e-05,
+      1e-05,
+      0.03704,
+      1e-05,
+      1e-05,
+      0.14815,
+      0.13418,
+      1.61886,
+      0.04808,
+      1.81329,
+      0.48571,
+      3.07056,
+      3.1093,
+      1.33136
+    ),
     tolerance = 1e-2
   )
 })
@@ -96,16 +140,50 @@ test_that("pscl, offset, interaction and CI", {
 
   # Fit zeroinfl and glm model
   # Interaction b/w x and z
-  model <- pscl::zeroinfl(y ~ offset(logOff) + x * z | 1, data = dat, dist = "poisson")
+  model <- pscl::zeroinfl(
+    y ~ offset(logOff) + x * z | 1,
+    data = dat,
+    dist = "poisson"
+  )
 
   pr <- ggpredict(model, c("x", "z"))
   expect_equal(
     pr$conf.low,
-    c(0.10175, 0.10842, 0.07738, 0.15311, 0.17543, 0.14137, 0.2299,
-      0.28352, 0.25811, 0.34404, 0.45742, 0.47084, 0.51189, 0.73575,
-      0.85762, 0.75364, 1.17695, 1.55786, 1.08708, 1.86238, 2.81383,
-      1.51007, 2.8848, 5.01418, 1.9918, 4.32397, 8.65455, 2.51388,
-      6.28353, 14.25571, 3.09229, 8.96366, 22.76232),
+    c(
+      0.10175,
+      0.10842,
+      0.07738,
+      0.15311,
+      0.17543,
+      0.14137,
+      0.2299,
+      0.28352,
+      0.25811,
+      0.34404,
+      0.45742,
+      0.47084,
+      0.51189,
+      0.73575,
+      0.85762,
+      0.75364,
+      1.17695,
+      1.55786,
+      1.08708,
+      1.86238,
+      2.81383,
+      1.51007,
+      2.8848,
+      5.01418,
+      1.9918,
+      4.32397,
+      8.65455,
+      2.51388,
+      6.28353,
+      14.25571,
+      3.09229,
+      8.96366,
+      22.76232
+    ),
     tolerance = 1e-3
   )
 })

@@ -15,5 +15,9 @@ test_that("ggpredict, print digits and labels", {
 
   expect_snapshot(print(ggpredict(fit, "e42dep"), value_labels = FALSE))
   expect_snapshot(print(ggpredict(fit, "e42dep"), value_labels = TRUE))
-  expect_snapshot(print(ggpredict(fit, "e42dep"), value_labels = TRUE, digits = 4))
+  expect_snapshot(print(
+    ggpredict(fit, "e42dep"),
+    value_labels = TRUE,
+    digits = 4
+  ))
 })

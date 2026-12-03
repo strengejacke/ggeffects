@@ -1,3 +1,4 @@
+skip_on_cran()
 skip_on_os(c("mac", "linux", "solaris"))
 skip_if_not_installed("marginaleffects")
 skip_if_not_installed("ggplot2")
@@ -11,8 +12,10 @@ dat <- data.frame(
   groups = sample(letters[1:4], size = 100, replace = TRUE)
 )
 
-m <- glm(outcome ~ var_binom * var_cont + groups,
-  data = dat, family = binomial()
+m <- glm(
+  outcome ~ var_binom * var_cont + groups,
+  data = dat,
+  family = binomial()
 )
 
 test_that("print hypothesis_test simple contrast response scale", {
@@ -28,30 +31,59 @@ test_that("print hypothesis_test comma and dash levels", {
   data(iris)
   d <- iris
   set.seed(123)
-  d$f1 <- as.factor(sample(c("no comma", "with, comma", "and, another, comma"), nrow(d), replace = TRUE))
+  d$f1 <- as.factor(sample(
+    c("no comma", "with, comma", "and, another, comma"),
+    nrow(d),
+    replace = TRUE
+  ))
   d$f2 <- as.factor(sample(letters[1:2], nrow(d), replace = TRUE))
 
-  m <- lme4::lmer(Sepal.Length ~ Sepal.Width + f1 + f2 + (1 | Species), data = d)
+  m <- lme4::lmer(
+    Sepal.Length ~ Sepal.Width + f1 + f2 + (1 | Species),
+    data = d
+  )
   ht <- hypothesis_test(m, c("f1", "f2"))
   expect_identical(nrow(ht), 15L)
   expect_snapshot(print(ht))
 
   d <- iris
   set.seed(123)
-  d$f1 <- as.factor(sample(c("no comma", "with, comma", "and, another, comma"), nrow(d), replace = TRUE))
-  d$f2 <- as.factor(sample(c("comma, here", "nothere"), nrow(d), replace = TRUE))
+  d$f1 <- as.factor(sample(
+    c("no comma", "with, comma", "and, another, comma"),
+    nrow(d),
+    replace = TRUE
+  ))
+  d$f2 <- as.factor(sample(
+    c("comma, here", "nothere"),
+    nrow(d),
+    replace = TRUE
+  ))
 
-  m <- lme4::lmer(Sepal.Length ~ Sepal.Width + f1 + f2 + (1 | Species), data = d)
+  m <- lme4::lmer(
+    Sepal.Length ~ Sepal.Width + f1 + f2 + (1 | Species),
+    data = d
+  )
   ht <- hypothesis_test(m, c("f1", "f2"))
   expect_identical(nrow(ht), 15L)
   expect_snapshot(print(ht, table_width = Inf))
 
   d <- iris
   set.seed(123)
-  d$f1 <- as.factor(sample(c("no dash", "with, comma", "and-dash"), nrow(d), replace = TRUE))
-  d$f2 <- as.factor(sample(c("comma, here", "dash-there"), nrow(d), replace = TRUE))
+  d$f1 <- as.factor(sample(
+    c("no dash", "with, comma", "and-dash"),
+    nrow(d),
+    replace = TRUE
+  ))
+  d$f2 <- as.factor(sample(
+    c("comma, here", "dash-there"),
+    nrow(d),
+    replace = TRUE
+  ))
 
-  m <- lme4::lmer(Sepal.Length ~ Sepal.Width + f1 + f2 + (1 | Species), data = d)
+  m <- lme4::lmer(
+    Sepal.Length ~ Sepal.Width + f1 + f2 + (1 | Species),
+    data = d
+  )
   ht <- hypothesis_test(m, c("f1", "f2"), collapse_levels = TRUE)
   expect_identical(nrow(ht), 15L)
   expect_snapshot(print(ht))

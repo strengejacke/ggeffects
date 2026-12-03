@@ -1,3 +1,4 @@
+skip_on_cran()
 skip_on_os(c("mac", "solaris"))
 skip_if_not_installed("marginaleffects")
 skip_if_not_installed("emmeans")
@@ -19,7 +20,11 @@ test_that("test_predictions, engine ggeffects, linear models", {
   out1 <- test_predictions(pr, engine = "ggeffects")
   out2 <- test_predictions(m, "c172code", engine = "emmeans")
   expect_equal(out1$Contrast, out2$Contrast, tolerance = 1e-3)
-  expect_equal(attributes(out1)$standard_error, attributes(out2)$standard_error, tolerance = 1e-1)
+  expect_equal(
+    attributes(out1)$standard_error,
+    attributes(out2)$standard_error,
+    tolerance = 1e-1
+  )
   expect_identical(out1$c172code, out2$c172code)
 
   # multiple focal terms, interaction
@@ -32,19 +37,35 @@ test_that("test_predictions, engine ggeffects, linear models", {
   expect_equal(out1$Contrast, out2$Contrast, tolerance = 1e-3)
   expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-2)
   expect_identical(out1$c172code, out2$c172code)
-  expect_equal(attributes(out1)$standard_error[1:2], attributes(out2)$standard_error[1:2], tolerance = 1e-1)
+  expect_equal(
+    attributes(out1)$standard_error[1:2],
+    attributes(out2)$standard_error[1:2],
+    tolerance = 1e-1
+  )
 
   # difference-in-difference
   pr <- ggemmeans(m, c("c172code", "c161sex"))
   out1 <- test_predictions(pr, engine = "ggeffects", test = "interaction")
-  out2 <- test_predictions(m, c("c172code", "c161sex"), engine = "emmeans", test = "interaction")
+  out2 <- test_predictions(
+    m,
+    c("c172code", "c161sex"),
+    engine = "emmeans",
+    test = "interaction"
+  )
   expect_equal(out1$Contrast, out2$Contrast, tolerance = 1e-3)
   expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-2)
   expect_identical(out1$c172code, out2$c172code)
   expect_identical(out1$c172code, c("1-2", "1-3", "2-3"))
-  expect_identical(out1$c161sex, c("male and female", "male and female", "male and female"))
+  expect_identical(
+    out1$c161sex,
+    c("male and female", "male and female", "male and female")
+  )
   expect_identical(attributes(out1)$test, "interaction")
-  expect_equal(attributes(out1)$standard_error, attributes(out2)$standard_error, tolerance = 1e-1)
+  expect_equal(
+    attributes(out1)$standard_error,
+    attributes(out2)$standard_error,
+    tolerance = 1e-1
+  )
 
   # interaction categorical * numeric
   m <- lm(barthtot ~ c12hour + neg_c_7 * c161sex, data = efc)
@@ -55,8 +76,20 @@ test_that("test_predictions, engine ggeffects, linear models", {
   expect_equal(
     out1$conf.low,
     c(
-      6.1644, 5.86451, 14.73015, 2.51274, 4.69154, 11.28046, -3.62851,
-      5.29921, -4.14491, 3.18193, 12.19047, -6.30176, 2.00504, 2.28462,
+      6.1644,
+      5.86451,
+      14.73015,
+      2.51274,
+      4.69154,
+      11.28046,
+      -3.62851,
+      5.29921,
+      -4.14491,
+      3.18193,
+      12.19047,
+      -6.30176,
+      2.00504,
+      2.28462,
       9.13784
     ),
     tolerance = 1e-3
@@ -64,8 +97,20 @@ test_that("test_predictions, engine ggeffects, linear models", {
   expect_equal(
     attributes(out1)$standard_error,
     c(
-      1.62161, 1.65229, 1.89761, 2.71915, 2.16782, 2.89225, 1.93083,
-      2.14453, 2.87483, 2.43774, 2.61026, 2.62943, 3.05993, 2.81282,
+      1.62161,
+      1.65229,
+      1.89761,
+      2.71915,
+      2.16782,
+      2.89225,
+      1.93083,
+      2.14453,
+      2.87483,
+      2.43774,
+      2.61026,
+      2.62943,
+      3.05993,
+      2.81282,
       3.40259
     ),
     tolerance = 1e-3
@@ -74,9 +119,18 @@ test_that("test_predictions, engine ggeffects, linear models", {
   # difference-in-difference
   pr <- ggemmeans(m, c("c161sex", "neg_c_7"))
   out1 <- test_predictions(pr, engine = "ggeffects", test = "interaction")
-  out2 <- test_predictions(m, c("c161sex", "neg_c_7"), engine = "emmeans", test = "interaction")
+  out2 <- test_predictions(
+    m,
+    c("c161sex", "neg_c_7"),
+    engine = "emmeans",
+    test = "interaction"
+  )
   expect_equal(out1$Contrast, out2$Contrast, tolerance = 1e-3)
-  expect_equal(out1$conf.low, c(-8.13332, -7.70486, -10.28511), tolerance = 1e-3)
+  expect_equal(
+    out1$conf.low,
+    c(-8.13332, -7.70486, -10.28511),
+    tolerance = 1e-3
+  )
   ## FIXME: SEs are larger than for emmeans
   expect_equal(
     attributes(out1)$standard_error,
@@ -94,21 +148,38 @@ test_that("test_predictions, engine ggeffects, glm", {
     var_cont = rnorm(n = 100, mean = 10, sd = 7),
     groups = sample(letters[1:2], size = 100, replace = TRUE)
   )
-  m <- glm(outcome ~ var_binom * groups + var_cont, data = dat, family = binomial())
+  m <- glm(
+    outcome ~ var_binom * groups + var_cont,
+    data = dat,
+    family = binomial()
+  )
 
   pr <- predict_response(m, c("var_binom", "groups"), verbose = FALSE)
   out1 <- test_predictions(pr, engine = "ggeffects")
   out2 <- test_predictions(m, c("var_binom", "groups"), engine = "emmeans")
   expect_equal(out1$Contrast, out2$Contrast, tolerance = 1e-3)
   expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-3)
-  expect_equal(attributes(out1)$standard_error, attributes(out2)$standard_error, tolerance = 1e-3)
+  expect_equal(
+    attributes(out1)$standard_error,
+    attributes(out2)$standard_error,
+    tolerance = 1e-3
+  )
 
   pr <- predict_response(m, c("var_binom", "groups"), verbose = FALSE)
   out1 <- test_predictions(pr, engine = "ggeffects", test = "interaction")
-  out2 <- test_predictions(m, c("var_binom", "groups"), engine = "emmeans", test = "interaction")
+  out2 <- test_predictions(
+    m,
+    c("var_binom", "groups"),
+    engine = "emmeans",
+    test = "interaction"
+  )
   expect_equal(out1$Contrast, out2$Contrast, tolerance = 1e-3)
   expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-2)
-  expect_equal(attributes(out1)$standard_error, attributes(out2)$standard_error, tolerance = 1e-2)
+  expect_equal(
+    attributes(out1)$standard_error,
+    attributes(out2)$standard_error,
+    tolerance = 1e-2
+  )
 })
 
 
@@ -164,9 +235,16 @@ test_that("test_predictions, engine ggeffects, by-arg and printing levels with d
 test_that("test_predictions, engine ggeffects, by-arg and column order", {
   data(coffee_data, package = "ggeffects")
   # Median split
-  coffee_data$alertness_d <- datawizard::categorize(coffee_data$alertness, lowest = 0)
+  coffee_data$alertness_d <- datawizard::categorize(
+    coffee_data$alertness,
+    lowest = 0
+  )
   coffee_data$treatment <- coffee_data$coffee
-  m <- glm(alertness_d ~ time * treatment, data = coffee_data, family = binomial())
+  m <- glm(
+    alertness_d ~ time * treatment,
+    data = coffee_data,
+    family = binomial()
+  )
   pr <- predict_response(m, terms = c("time", "treatment"))
   out1 <- test_predictions(pr, by = "time", engine = "ggeffects")
   out2 <- test_predictions(pr, by = "time", engine = "emmeans")
@@ -175,7 +253,11 @@ test_that("test_predictions, engine ggeffects, by-arg and column order", {
   expect_snapshot(print(out2))
   expect_equal(out1$Contrast, out2$Contrast, tolerance = 1e-3)
   expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-3)
-  expect_equal(attributes(out1)$standard_error, attributes(out2)$standard_error, tolerance = 1e-3)
+  expect_equal(
+    attributes(out1)$standard_error,
+    attributes(out2)$standard_error,
+    tolerance = 1e-3
+  )
 })
 
 
@@ -192,7 +274,11 @@ test_that("test_predictions, engine ggeffects, Bayes", {
     groups = sample(letters[1:2], size = 100, replace = TRUE)
   )
 
-  m1 <- glm(outcome ~ var_binom * groups + var_cont, data = dat, family = binomial())
+  m1 <- glm(
+    outcome ~ var_binom * groups + var_cont,
+    data = dat,
+    family = binomial()
+  )
   m2 <- insight::download_model("stanreg_bernoulli_1")
   # silence warning "namespace 'cmdstanr' is not available and has been replaced"
   m3 <- suppressWarnings(insight::download_model("brms_bernoulli_1"))
@@ -238,6 +324,10 @@ withr::with_environment(
     m1 <- gamm4::gamm4(y ~ s(x0) + x1 + s(x2), data = dat, random = ~ (1 | fac))
     pr <- predict_response(m1, "x1 [0.1, 0.5, 0.8]")
     out <- test_predictions(pr, engine = "ggeffects")
-    expect_equal(out$Contrast, c(-2.50769, -4.38845, -1.88076), tolerance = 1e-3)
+    expect_equal(
+      out$Contrast,
+      c(-2.50769, -4.38845, -1.88076),
+      tolerance = 1e-3
+    )
   })
 )

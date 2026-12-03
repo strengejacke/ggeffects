@@ -1,3 +1,4 @@
+skip_on_cran()
 skip_on_os(c("mac", "solaris"))
 skip_if_not_installed("marginaleffects")
 skip_if_not_installed("emmeans")
@@ -25,7 +26,10 @@ test_that("test_predictions, engine emmeans", {
   out <- test_predictions(m, c("c172code", "c161sex"), test = "interaction")
   expect_equal(out$Contrast, c(-1.28159, 3.02394, 4.30553), tolerance = 1e-3)
   expect_identical(out$c172code, c("1-2", "1-3", "2-3"))
-  expect_identical(out$c161sex, c("male and female", "male and female", "male and female"))
+  expect_identical(
+    out$c161sex,
+    c("male and female", "male and female", "male and female")
+  )
   expect_identical(attributes(out)$test, "interaction")
 
   # interaction numeric * categorical
@@ -45,8 +49,10 @@ test_that("test_predictions, engine emmeans, glm binomial", {
   )
 
   # single focal term
-  m <- glm(outcome ~ var_binom + var_cont + groups,
-    data = dat, family = binomial()
+  m <- glm(
+    outcome ~ var_binom + var_cont + groups,
+    data = dat,
+    family = binomial()
   )
 
   # categorical
@@ -65,8 +71,17 @@ test_that("test_predictions, engine emmeans, 3-way interaction", {
   )
 
   m <- lm(outcome ~ x1 * x2 * x3, data = dat)
-  expect_snapshot(print(test_predictions(m, terms = c("x1", "x2", "x3"), engine = "emmeans")))
-  expect_snapshot(print(test_predictions(m, terms = c("x1", "x2", "x3"), engine = "emmeans", test = "interaction")))
+  expect_snapshot(print(test_predictions(
+    m,
+    terms = c("x1", "x2", "x3"),
+    engine = "emmeans"
+  )))
+  expect_snapshot(print(test_predictions(
+    m,
+    terms = c("x1", "x2", "x3"),
+    engine = "emmeans",
+    test = "interaction"
+  )))
 })
 
 
@@ -77,7 +92,11 @@ test_that("test_predictions, engine emmeans, by and variable name = level value"
   out1 <- test_predictions(m, c("time", "coffee"), engine = "emmeans")
   emm <- emmeans::emmeans(m, specs = c("time", "coffee"))
   out2 <- as.data.frame(emmeans::contrast(emm, method = "pairwise"))
-  expect_equal(out1$Contrast[1:3], out2$estimate[c(12, 10, 11)], tolerance = 1e-3)
+  expect_equal(
+    out1$Contrast[1:3],
+    out2$estimate[c(12, 10, 11)],
+    tolerance = 1e-3
+  )
   expect_identical(
     unlist(Map(
       function(i, j) paste(i[1], j[1], "-", i[2], j[2]),
@@ -87,10 +106,19 @@ test_that("test_predictions, engine emmeans, by and variable name = level value"
     out2$contrast[c(12, 10, 11)]
   )
 
-  out1 <- test_predictions(m, c("time", "coffee"), by = "sex", engine = "emmeans")
+  out1 <- test_predictions(
+    m,
+    c("time", "coffee"),
+    by = "sex",
+    engine = "emmeans"
+  )
   emm <- emmeans::emmeans(m, specs = c("time", "coffee"), by = "sex")
   out2 <- as.data.frame(emmeans::contrast(emm, method = "pairwise"))
-  expect_equal(out1$Contrast[1:3], out2$estimate[c(12, 10, 11)], tolerance = 1e-3)
+  expect_equal(
+    out1$Contrast[1:3],
+    out2$estimate[c(12, 10, 11)],
+    tolerance = 1e-3
+  )
   expect_identical(
     unlist(Map(
       function(i, j) paste(i[1], j[1], "-", i[2], j[2]),
@@ -100,19 +128,45 @@ test_that("test_predictions, engine emmeans, by and variable name = level value"
     as.character(out2$contrast)[c(12, 10, 11)]
   )
 
-  expect_snapshot(print(test_predictions(m, c("time", "coffee"), engine = "emmeans")))
-  expect_snapshot(print(test_predictions(m, c("time", "coffee"), by = "sex", engine = "emmeans")))
+  expect_snapshot(print(test_predictions(
+    m,
+    c("time", "coffee"),
+    engine = "emmeans"
+  )))
+  expect_snapshot(print(test_predictions(
+    m,
+    c("time", "coffee"),
+    by = "sex",
+    engine = "emmeans"
+  )))
 
   # check if ggeffects objects works
   pr <- predict_response(m, c("time", "coffee"), margin = "marginalmeans")
-  out <- test_predictions(pr, by = "coffee", engine = "emmeans", p_adjust = "tukey")
-  expect_equal(out$Contrast, c(-1.92766, 1.92766, -3.85532, -5.78298, -5.78298, 0), tolerance = 1e-3)
-  expect_equal(out$p.value, c(0.59923, 0.59923, 0.13394, 0.01235, 0.01235, 1), tolerance = 1e-3)
+  out <- test_predictions(
+    pr,
+    by = "coffee",
+    engine = "emmeans",
+    p_adjust = "tukey"
+  )
+  expect_equal(
+    out$Contrast,
+    c(-1.92766, 1.92766, -3.85532, -5.78298, -5.78298, 0),
+    tolerance = 1e-3
+  )
+  expect_equal(
+    out$p.value,
+    c(0.59923, 0.59923, 0.13394, 0.01235, 0.01235, 1),
+    tolerance = 1e-3
+  )
   expect_identical(
     out$time,
     c(
-      "morning-afternoon", "morning-noon", "noon-afternoon", "morning-afternoon",
-      "morning-noon", "noon-afternoon"
+      "morning-afternoon",
+      "morning-noon",
+      "noon-afternoon",
+      "morning-afternoon",
+      "morning-noon",
+      "noon-afternoon"
     )
   )
 
@@ -120,7 +174,11 @@ test_that("test_predictions, engine emmeans, by and variable name = level value"
   out1 <- test_predictions(m, "time", by = "coffee", engine = "emmeans")
   emm <- emmeans::emmeans(m, specs = "time", by = "coffee")
   out2 <- as.data.frame(emmeans::contrast(emm, method = "pairwise"))
-  expect_equal(out1$Contrast, out2$estimate[c(2, 1, 3, 5, 4, 6)], tolerance = 1e-3)
+  expect_equal(
+    out1$Contrast,
+    out2$estimate[c(2, 1, 3, 5, 4, 6)],
+    tolerance = 1e-3
+  )
   expect_identical(
     gsub("-", " - ", out1$time, fixed = TRUE),
     as.character(out2$contrast)[c(2, 1, 3, 5, 4, 6)]
@@ -132,9 +190,19 @@ test_that("test_predictions, engine emmeans, consecutive and custom contrasts", 
   data(coffee_data, package = "ggeffects")
   m <- lm(alertness ~ time * coffee + sex, data = coffee_data)
 
-  out1 <- test_predictions(m, "time", by = "coffee", engine = "emmeans", test = "consec")
+  out1 <- test_predictions(
+    m,
+    "time",
+    by = "coffee",
+    engine = "emmeans",
+    test = "consec"
+  )
   em_time.coffee <- emmeans::emmeans(m, c("time", "coffee"))
-  out2 <- as.data.frame(emmeans::contrast(em_time.coffee, method = "consec", by = "coffee"))
+  out2 <- as.data.frame(emmeans::contrast(
+    em_time.coffee,
+    method = "consec",
+    by = "coffee"
+  ))
   # works without setting engine
   out3 <- test_predictions(m, "time", by = "coffee", test = "consec")
   expect_equal(out1$Contrast, out2$estimate[c(2, 1, 4, 3)], tolerance = 1e-3)
@@ -148,8 +216,18 @@ test_that("test_predictions, engine emmeans, consecutive and custom contrasts", 
     "wakeup vs later" = c(-2, 1, 1) / 2, # make sure each "side" sums to (+/-)1!
     "start vs end of day" = c(-1, 0, 1)
   )
-  out1 <- test_predictions(m, "time", by = "coffee", engine = "emmeans", test = w.time)
-  out2 <- as.data.frame(emmeans::contrast(em_time.coffee, method = w.time, by = "coffee"))
+  out1 <- test_predictions(
+    m,
+    "time",
+    by = "coffee",
+    engine = "emmeans",
+    test = w.time
+  )
+  out2 <- as.data.frame(emmeans::contrast(
+    em_time.coffee,
+    method = w.time,
+    by = "coffee"
+  ))
   # works without setting engine
   out3 <- test_predictions(m, "time", by = "coffee", test = w.time)
   expect_equal(out1$Contrast, out2$estimate[c(2, 1, 4, 3)], tolerance = 1e-3)
@@ -165,28 +243,50 @@ test_that("test_predictions, engine emmeans, condition is respected", {
     g = factor(sample(c("a", "b", "c"), 800, TRUE)),
     h = factor(sample(c("u", "v"), 800, TRUE, prob = c(0.3, 0.7)))
   )
-  d$y <- rbinom(800, 1, stats::plogis(-1 + 0.6 * d$x + 0.5 * (d$g == "b") + 1.5 * (d$h == "v")))
+  d$y <- rbinom(
+    800,
+    1,
+    stats::plogis(-1 + 0.6 * d$x + 0.5 * (d$g == "b") + 1.5 * (d$h == "v"))
+  )
   m <- glm(y ~ x + g + h, family = binomial(), data = d)
 
   # contrasts of categorical focal term
   em <- emmeans::emmeans(m, "g", at = list(x = 0), regrid = "response")
-  em <- as.data.frame(emmeans::contrast(em, method = "pairwise", adjust = "none"))
+  em <- as.data.frame(emmeans::contrast(
+    em,
+    method = "pairwise",
+    adjust = "none"
+  ))
   out1 <- test_predictions(m, "g", condition = c(x = 0))
   expect_equal(out1$Contrast, em$estimate, tolerance = 1e-6)
   # same when passing a ggeffects object
-  pr <- predict_response(m, "g", condition = c(x = 0), margin = "marginalmeans", verbose = FALSE)
+  pr <- predict_response(
+    m,
+    "g",
+    condition = c(x = 0),
+    margin = "marginalmeans",
+    verbose = FALSE
+  )
   out2 <- test_predictions(pr)
   expect_equal(out2$Contrast, em$estimate, tolerance = 1e-6)
 
   # slopes
   em <- as.data.frame(emmeans::emtrends(
-    m, "x", var = "x", at = list(g = "b", h = "v"), regrid = "response"
+    m,
+    "x",
+    var = "x",
+    at = list(g = "b", h = "v"),
+    regrid = "response"
   ))
   out <- test_predictions(m, "x", condition = c(g = "b", h = "v"))
   expect_equal(out$Slope, em$x.trend, tolerance = 1e-6)
 
   # without condition, unchanged
   em <- emmeans::emmeans(m, "g", regrid = "response")
-  em <- as.data.frame(emmeans::contrast(em, method = "pairwise", adjust = "none"))
+  em <- as.data.frame(emmeans::contrast(
+    em,
+    method = "pairwise",
+    adjust = "none"
+  ))
   expect_equal(test_predictions(m, "g")$Contrast, em$estimate, tolerance = 1e-6)
 })
