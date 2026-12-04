@@ -93,6 +93,9 @@
 #' @param n Number of color-codes from the palette that should be returned.
 #' @param ... Further arguments passed down to `ggplot::scale_y*()`, to
 #'    control the appearance of the y-axis.
+#' @param sort Order categorical x-axis levels by their median predicted value
+#'   across the groups and facets in the plot. Choose `"ascending"` or
+#'   `"descending"`. The default, `"none"`, keeps the existing level order.
 #'
 #' @inheritParams get_title
 #'
@@ -182,8 +185,10 @@ plot.ggeffects <- function(x,
                            one_plot = TRUE,
                            n_rows = NULL,
                            verbose = TRUE,
-                           ...) {
+                           ...,
+                           sort = c("none", "ascending", "descending")) {
   insight::check_if_installed("ggplot2", reason = "to produce plots of adjusted predictions")
+  sort <- match.arg(sort)
 
   # set some defaults for jittering
   jitter.miss <- missing(jitter)
@@ -367,6 +372,7 @@ plot.ggeffects <- function(x,
     facet_panel = has_panel,
     is_black_white = is_black_white,
     x_is_factor = x_is_factor,
+    sort_x = sort,
     alpha = alpha,
     dot_alpha = dot_alpha,
     dodge = dodge,
@@ -452,7 +458,7 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
                        show_data, label.data, residuals, residuals.line, show_title,
                        show_x_title, show_y_title, show_legend, log_y, y.breaks,
                        y.limits, use_theme, n_rows = NULL, latent_thresholds,
-                       verbose = TRUE, ...) {
+                       verbose = TRUE, sort_x = "none", ...) {
   # for plotting, we need to convert groups/facets into factors
   if (.obj_has_name(x, "group") && is.character(x$group)) {
     x$group <- factor(x$group, levels = unique(x$group))
@@ -743,7 +749,18 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
   x_lab <- get_x_labels(x, case)
 
   if (!is.null(x_lab)) {
-    p <- p + ggplot2::scale_x_continuous(breaks = unique(plot_data$x), labels = x_lab)
+    x_breaks <- unique(plot_data$x)
+    if (x_is_factor && sort_x != "none") {
+      predictions <- split(plot_data$predicted, factor(plot_data$x, levels = x_breaks))
+      medians <- vapply(predictions, stats::median, numeric(1), na.rm = TRUE)
+      if (sort_x == "descending") medians <- -medians
+      order_x <- order(medians, x_breaks)
+      ordered_breaks <- x_breaks[order_x]
+      x_breaks <- sort(x_breaks)
+      p <- .reorder_plot_x(p, ordered_breaks, x_breaks)
+      x_lab <- x_lab[order_x]
+    }
+    p <- p + ggplot2::scale_x_continuous(breaks = x_breaks, labels = x_lab)
   }
 
 
@@ -1084,6 +1101,25 @@ plot.see_equivalence_test_ggeffects <- function(x,
 #' @keywords internal
 .percents <- function(x) {
   insight::format_value(x = x, as_percent = TRUE, digits = 0)
+}
+
+
+.reorder_plot_x <- function(plot, from, to) {
+  reorder_x <- function(data) {
+    positions <- match(data$x, from)
+    matched <- !is.na(positions)
+    data$x[matched] <- to[positions[matched]]
+    data
+  }
+
+  plot$data <- reorder_x(plot$data)
+  for (i in seq_along(plot$layers)) {
+    data <- plot$layers[[i]]$data
+    if (is.data.frame(data) && .obj_has_name(data, "x")) {
+      plot$layers[[i]]$data <- reorder_x(data)
+    }
+  }
+  plot
 }
 
 
