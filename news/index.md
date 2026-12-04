@@ -2,6 +2,8 @@
 
 ## ggeffects 2.4.0
 
+CRAN release: 2026-12-03
+
 ### New features
 
 - [`ggemmeans()`](https://strengejacke.github.io/ggeffects/reference/ggpredict.md)
@@ -13,6 +15,10 @@
   Previously, requesting the latent scale via `mode = "latent"` failed.
 
 ### Bug fixes
+
+- Prediction groups for numeric conditioning values are dodged on
+  categorical axes when `show_data = TRUE`
+  ([\#654](https://github.com/strengejacke/ggeffects/issues/654)).
 
 - Fixed too narrow confidence intervals (and too small standard errors)
   for [`glmer()`](https://rdrr.io/pkg/lme4/man/glmer.html) models from
