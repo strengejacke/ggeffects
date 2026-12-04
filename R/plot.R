@@ -749,18 +749,7 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
   x_lab <- get_x_labels(x, case)
 
   if (!is.null(x_lab)) {
-    x_breaks <- unique(plot_data$x)
-    if (x_is_factor && sort_x != "none") {
-      predictions <- split(plot_data$predicted, factor(plot_data$x, levels = x_breaks))
-      medians <- vapply(predictions, stats::median, numeric(1), na.rm = TRUE)
-      if (sort_x == "descending") medians <- -medians
-      order_x <- order(medians, x_breaks)
-      ordered_breaks <- x_breaks[order_x]
-      x_breaks <- sort(x_breaks)
-      p <- .reorder_plot_x(p, ordered_breaks, x_breaks)
-      x_lab <- x_lab[order_x]
-    }
-    p <- p + ggplot2::scale_x_continuous(breaks = x_breaks, labels = x_lab)
+    p <- .set_plot_x_labels(p, plot_data, x_lab, x_is_factor, sort_x)
   }
 
 
@@ -1104,22 +1093,34 @@ plot.see_equivalence_test_ggeffects <- function(x,
 }
 
 
-.reorder_plot_x <- function(plot, from, to) {
-  reorder_x <- function(data) {
-    positions <- match(data$x, from)
-    matched <- !is.na(positions)
-    data$x[matched] <- to[positions[matched]]
-    data
-  }
+.set_plot_x_labels <- function(plot, plot_data, x_lab, x_is_factor, sort_x) {
+  x_breaks <- unique(plot_data$x)
+  if (x_is_factor && sort_x != "none") {
+    predictions <- split(plot_data$predicted, factor(plot_data$x, levels = x_breaks))
+    medians <- vapply(predictions, stats::median, numeric(1), na.rm = TRUE)
+    if (sort_x == "descending") medians <- -medians
+    order_x <- order(medians, x_breaks)
+    ordered_breaks <- x_breaks[order_x]
+    x_breaks <- sort(x_breaks)
+    x_lab <- x_lab[order_x]
 
-  plot$data <- reorder_x(plot$data)
-  for (i in seq_along(plot$layers)) {
-    data <- plot$layers[[i]]$data
-    if (is.data.frame(data) && .obj_has_name(data, "x")) {
-      plot$layers[[i]]$data <- reorder_x(data)
+    reorder_x <- function(values) {
+      positions <- match(values$x, ordered_breaks)
+      matched <- !is.na(positions)
+      values$x[matched] <- x_breaks[positions[matched]]
+      values
+    }
+
+    plot$data <- reorder_x(plot$data)
+    for (i in seq_along(plot$layers)) {
+      layer_data <- plot$layers[[i]]$data
+      if (is.data.frame(layer_data) && .obj_has_name(layer_data, "x")) {
+        plot$layers[[i]]$data <- reorder_x(layer_data)
+      }
     }
   }
-  plot
+
+  plot + ggplot2::scale_x_continuous(breaks = x_breaks, labels = x_lab)
 }
 
 

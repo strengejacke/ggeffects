@@ -19,10 +19,13 @@ test_that("plot can sort categorical levels by their median predictions", {
   expect_identical(default$scales$get_scales("x")$labels, c("small", "large", "medium"))
   expect_identical(ascending$scales$get_scales("x")$labels, c("small", "medium", "large"))
   expect_identical(descending$scales$get_scales("x")$labels, c("large", "medium", "small"))
-  expect_equal(ascending$data$x, match(as.character(predictions$x), c("small", "medium", "large")))
-  expect_equal(
-    ascending$layers[[1]]$data$x,
-    match(as.character(data$focal), c("small", "medium", "large"))
+  expect_identical(
+    as.numeric(ascending$data$x),
+    as.numeric(match(as.character(predictions$x), c("small", "medium", "large")))
+  )
+  expect_identical(
+    as.numeric(ascending$layers[[1]]$data$x),
+    as.numeric(match(as.character(data$focal), c("small", "medium", "large")))
   )
 })
 
