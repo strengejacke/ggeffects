@@ -9,6 +9,9 @@
 
 ## Bug fixes
 
+* Prediction groups for numeric conditioning values are dodged on categorical
+  axes when `show_data = TRUE` (#654).
+
 * Fixed too narrow confidence intervals (and too small standard errors) for
   `glmer()` models from package *lme4* (version 1.1-38 or higher). Since that
   release, `predict(..., type = "response", se.fit = TRUE)` returns standard
