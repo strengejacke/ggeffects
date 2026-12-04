@@ -79,3 +79,29 @@ test_that("ggpredict, multivariate vglm", {
   expect_equal(out$predicted[c(TRUE, FALSE)], plogis(pr[[1]]), tolerance = 1e-3)
   expect_equal(out$predicted[c(FALSE, TRUE)], plogis(pr[[2]]), tolerance = 1e-3)
 })
+
+test_that("VGAM uninormal predicts the mean for three-way interactions", {
+  data(efc, package = "ggeffects")
+  efc$c161sex <- factor(efc$c161sex)
+  fit <- VGAM::vglm(
+    neg_c_7 ~ c12hour * barthtot * c161sex,
+    family = VGAM::uninormal(),
+    data = efc
+  )
+  terms <- c("c12hour [20,40]", "barthtot [30,50,70]", "c161sex")
+  predictions <- predict_response(fit, terms)
+  grid <- data.frame(
+    c12hour = predictions$x,
+    barthtot = as.numeric(as.character(predictions$group)),
+    c161sex = factor(predictions$facet, levels = levels(efc$c161sex))
+  )
+
+  response <- as.numeric(VGAM::predictvglm(fit, newdata = grid, type = "response"))
+  link <- VGAM::predictvglm(fit, newdata = grid, type = "link", se.fit = TRUE)
+  margin <- stats::qt(0.975, df = .get_df(fit)) * link$se.fit[, 1L]
+
+  expect_equal(predictions$predicted, response)
+  expect_equal(predictions$conf.low, unname(response - margin))
+  expect_equal(predictions$conf.high, unname(response + margin))
+  expect_equal(predict_response(fit, terms, ci_level = NA)$predicted, response)
+})
