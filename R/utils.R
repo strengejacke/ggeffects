@@ -103,13 +103,24 @@
     mf <- .safe(insight::get_data(model, source = "environment", verbose = FALSE))
   }
 
-  # for matrix variables, don't return raw data
-  if (any(vapply(mf, is.matrix, TRUE)) && !inherits(model, c("coxph", "coxme"))) {
-    return(NULL)
-  }
-
-  if (!all(insight::find_response(model, combine = FALSE) %in% colnames(mf))) {
-    return(NULL)
+  matrix_names <- names(mf)[vapply(mf, is.matrix, TRUE)]
+  if (length(matrix_names) && !inherits(model, c("coxph", "coxme"))) {
+    response_name <- insight::find_response(model, combine = TRUE)
+    if (!identical(matrix_names, response_name) || !isTRUE(.get_model_info(model)$is_binomial)) {
+      return(NULL)
+    }
+    counts <- mf[[response_name]]
+    if (!is.numeric(counts) || ncol(counts) != 2L) {
+      return(NULL)
+    }
+    # A grouped binomial response stores successes and failures, but predictions are probabilities.
+    trials <- rowSums(counts)
+    response <- ifelse(trials > 0, counts[, 1L] / trials, NA_real_)
+  } else {
+    if (!all(insight::find_response(model, combine = FALSE) %in% colnames(mf))) {
+      return(NULL)
+    }
+    response <- insight::get_response(model, verbose = FALSE)
   }
 
   # add rownames, for labelling data points in plots
@@ -121,9 +132,6 @@
   if (is.null(mf$rowname)) {
     mf$rowname <- as.character(seq_len(nrow(mf)))
   }
-
-  # get response and x-value
-  response <- insight::get_response(model, verbose = FALSE)
 
   # sanity check - has response correct length? May differ from model frame due to missings
   if (length(response) != nrow(mf)) {
