@@ -96,15 +96,20 @@ get_predictions.vglm <- function(model,
       data_grid$response.level <- sprintf("P[Y >= %s]", data_grid$response.level)
     }
   } else {
-    # start here for other models
-    prdat$fitted.values <- as.vector(prdat$fitted.values)
-    data_grid$predicted <- suppressWarnings(link_inverse(prdat$fitted.values))
+    fitted_values <- if (se) prdat$fitted.values else prdat
+    is_uninormal <- "uninormal" %in% model@family@vfamily && isTRUE(model@extra$ncoly == 1L)
+    if (is_uninormal && "extra" %in% names(formals(link_inverse))) {
+      # The mean inverse link uses the full predictor matrix and the fitted response metadata.
+      to_response <- function(eta) as.vector(link_inverse(eta, extra = model@extra))
+    } else {
+      fitted_values <- as.vector(fitted_values)
+      to_response <- link_inverse
+    }
+    data_grid$predicted <- suppressWarnings(to_response(fitted_values))
 
-    # did user request standard errors? if yes, compute CI
     if (se) {
-      # calculate CI
-      data_grid$conf.low <- suppressWarnings(link_inverse(prdat$fitted.values - tcrit * prdat$se.fit))
-      data_grid$conf.high <- suppressWarnings(link_inverse(prdat$fitted.values + tcrit * prdat$se.fit))
+      data_grid$conf.low <- suppressWarnings(to_response(fitted_values - tcrit * prdat$se.fit))
+      data_grid$conf.high <- suppressWarnings(to_response(fitted_values + tcrit * prdat$se.fit))
     } else {
       # no CI
       data_grid$conf.low <- NA
