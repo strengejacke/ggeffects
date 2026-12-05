@@ -283,7 +283,9 @@ is_brms_trial <- function(model) {
 
 .compact_list <- function(x) {
   if (is.data.frame(x)) {
-    x <- x[stats::complete.cases(x), ]
+    # Use data-frame column indexing for classes such as ggeffects.
+    x <- as.data.frame(x)
+    x <- x[stats::complete.cases(x), , drop = FALSE]
   }
   x[!vapply(x, function(i) {
     !insight::is_model(i) && (length(i) == 0 || is.null(i) || (!is.function(i) && any(as.character(i) == "NULL", na.rm = TRUE)))

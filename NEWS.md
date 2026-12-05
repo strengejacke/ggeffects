@@ -20,6 +20,8 @@
 
 * Fixed issue with wrong calculation of degrees of freedom when pooling predictions.
 
+* Preserve prediction rows when checking labels for plots and summaries.
+
 * For binomial-logit `glmmTMB` models with one random intercept and no
   zero inflation, `ggpredict(bias_correction = TRUE)` averages fixed-effect
   predictions over the fitted random-intercept distribution by default and
