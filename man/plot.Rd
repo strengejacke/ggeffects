@@ -102,6 +102,9 @@ on this argument.}
 \item{colors}{Character vector with color values in hex-format, valid
 color value names (see \code{demo("colors")}) or a name of a
 ggeffects-color-palette (see \code{ggeffects_palette()}).
+When \code{show_data = TRUE} and the grouping variable is numeric, supplying
+one color per prediction group fixes the colors at the prediction values.
+The raw data colors interpolate between those values.
 
 Following options are valid for \code{colors}:
 \itemize{

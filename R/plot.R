@@ -43,6 +43,9 @@
 #' @param colors Character vector with color values in hex-format, valid
 #'   color value names (see `demo("colors")`) or a name of a
 #'   ggeffects-color-palette (see `ggeffects_palette()`).
+#'   When `show_data = TRUE` and the grouping variable is numeric, supplying
+#'   one color per prediction group fixes the colors at the prediction values.
+#'   The raw data colors interpolate between those values.
 #'
 #'   Following options are valid for `colors`:
 #'
@@ -795,13 +798,20 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
   # set colors ----
 
   if (isTRUE(show_data) && isTRUE(attr(x, "continuous.group"))) {
+    group_breaks <- as.numeric(levels(x$group))
+    color_limits <- range(c(rawdat$group_col, x$group_col))
+    color_span <- diff(color_limits)
+    color_values <- if (length(colors) == length(group_breaks) && is.finite(color_span) && color_span > 0) {
+      (group_breaks - color_limits[1L]) / color_span
+    }
     p <- p +
       ggplot2::scale_color_gradientn(
         colors = colors,
+        values = color_values,
         aesthetics = c("colour", "fill"),
         guide = "legend",
-        breaks = as.numeric(levels(x$group)),
-        limits = range(c(rawdat$group_col, x$group_col))
+        breaks = group_breaks,
+        limits = color_limits
       )
   } else {
     p <- p +

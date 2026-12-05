@@ -9,6 +9,9 @@
 
 ## Bug fixes
 
+* Plot colors supplied for each numeric prediction group are preserved when
+  `show_data = TRUE` (#404).
+
 * Prediction groups for numeric conditioning values are dodged on categorical
   axes when `show_data = TRUE` (#654).
 
