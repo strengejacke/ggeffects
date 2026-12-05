@@ -103,18 +103,11 @@ get_predictions.merMod <- function(model,
           data_grid$conf.low <- data_grid$predicted - tcrit * standard_errors
           data_grid$conf.high <- data_grid$predicted + tcrit * standard_errors
         } else {
-          # get link-function and back-transform fitted values
-          # to original scale, so we compute proper CI
-          lf <- insight::link_function(model)
-          # if we have bias-correction, we must also adjust the predictions
-          # this has not been done before, since we return predictions on
-          # the response scale directly, without any adjustment
-          if (isTRUE(bias_correction)) {
-            data_grid$predicted <- link_inverse(lf(data_grid$predicted))
-          }
-          # calculate CI for glmm
-          data_grid$conf.low <- link_inverse(lf(data_grid$predicted) - tcrit * standard_errors)
-          data_grid$conf.high <- link_inverse(lf(data_grid$predicted) + tcrit * standard_errors)
+          # Form the interval around the original link-scale prediction.
+          link <- insight::link_function(model)
+          eta <- link(data_grid$predicted)
+          data_grid$conf.low <- link_inverse(eta - tcrit * standard_errors)
+          data_grid$conf.high <- link_inverse(eta + tcrit * standard_errors)
         }
         # copy standard errors
         attr(data_grid, "std.error") <- standard_errors
@@ -128,6 +121,11 @@ get_predictions.merMod <- function(model,
     } else {
       data_grid$conf.low <- NA
       data_grid$conf.high <- NA
+    }
+
+    if (isTRUE(bias_correction) && !is.null(link_inverse)) {
+      link <- insight::link_function(model)
+      data_grid$predicted <- link_inverse(link(data_grid$predicted))
     }
   }
 
