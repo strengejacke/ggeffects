@@ -1,10 +1,14 @@
 #' @rdname ggpredict
 #' @param x An object of class `ggeffects`, as returned by `predict_response()`,
 #' `ggpredict()`, `ggeffect()`, `ggaverage()` or `ggemmeans()`.
-#' @param terms_to_colnames Logical, if `TRUE`, standardized column names (like
-#' `"x"`, `"group"` or `"facet"`) are replaced by the variable names of the focal
-#' predictors specified in `terms`.
+#' @param terms_to_colnames Logical. Supply this argument to `as.data.frame()`
+#' after computing predictions. When `TRUE`, standardized column names such as
+#' `"x"`, `"group"`, and `"facet"` use the focal predictor names from `terms`.
 #' @inheritParams base::as.data.frame
+#' @examplesIf requireNamespace("emmeans", quietly = TRUE)
+#' fit <- lm(mpg ~ wt + hp, data = mtcars)
+#' predictions <- ggemmeans(fit, terms = list(wt = c(2, 3), hp = c(100, 150)))
+#' as.data.frame(predictions, terms_to_colnames = TRUE)
 #' @export
 as.data.frame.ggeffects <- function(x,
                                     row.names = NULL,
