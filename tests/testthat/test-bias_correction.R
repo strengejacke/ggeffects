@@ -66,6 +66,26 @@ test_that("ggpredict, bias_correction, mixed", {
   )
 })
 
+test_that("ggpredict bias-corrects glmer estimates and interval endpoints once", {
+  model <- lme4::glmer(
+    cbind(incidence, size - incidence) ~ period + (1 | herd),
+    data = lme4::cbpp,
+    family = binomial()
+  )
+  sigma <- 1.5
+  adjust_probability <- function(p) p + sigma^2 / 2 * p * (1 - p) * (1 - 2 * p)
+
+  base <- ggpredict(model, "period", verbose = FALSE)
+  corrected <- ggpredict(model, "period", bias_correction = TRUE, sigma = sigma, verbose = FALSE)
+  point_only <- ggpredict(model, "period", ci_level = NA, bias_correction = TRUE, sigma = sigma, verbose = FALSE)
+
+  expect_equal(corrected$predicted, adjust_probability(base$predicted), tolerance = 1e-6)
+  expect_equal(corrected$conf.low, adjust_probability(base$conf.low), tolerance = 1e-6)
+  expect_equal(corrected$conf.high, adjust_probability(base$conf.high), tolerance = 1e-6)
+  expect_true(all(corrected$conf.low <= corrected$predicted & corrected$predicted <= corrected$conf.high))
+  expect_equal(point_only$predicted, corrected$predicted, tolerance = 1e-10)
+})
+
 skip_if_not_installed("glmmTMB")
 test_that("ggpredict, bias_correction, glmmTMB", {
   data(Salamanders, package = "glmmTMB")

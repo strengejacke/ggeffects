@@ -26,6 +26,10 @@
   skips the correction for unit-level predictions. `pool_predictions()` pools
   the integrated probabilities on the marginal logit scale (#684).
 
+* `ggpredict(bias_correction = TRUE)` now applies the correction once to each
+  estimate and confidence limit for *lme4* mixed models. The corrected estimate
+  is also returned when confidence limits are omitted (#659).
+
 # ggeffects 2.3.2
 
 * Fixed issues related to latest _glmmTMB_ update.
