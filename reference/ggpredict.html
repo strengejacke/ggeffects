@@ -254,9 +254,9 @@ scale instead of predicted probabilities for each response level.</p></dd>
 
 
 <dt id="arg-terms-to-colnames">terms_to_colnames<a class="anchor" aria-label="anchor" href="#arg-terms-to-colnames"></a></dt>
-<dd><p>Logical, if <code>TRUE</code>, standardized column names (like
-<code>"x"</code>, <code>"group"</code> or <code>"facet"</code>) are replaced by the variable names of the focal
-predictors specified in <code>terms</code>.</p></dd>
+<dd><p>Logical. Supply this argument to <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code>
+after computing predictions. When <code>TRUE</code>, standardized column names such as
+<code>"x"</code>, <code>"group"</code>, and <code>"facet"</code> use the focal predictor names from <code>terms</code>.</p></dd>
 
 
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
@@ -520,6 +520,18 @@ names instead of the standardized names <code>"x"</code> etc.</p></li>
     <p>Please see <code><a href="predict_response.html">?predict_response</a></code> for details and examples.</p>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm</a></span><span class="op">(</span><span class="va">mpg</span> <span class="op">~</span> <span class="va">wt</span> <span class="op">+</span> <span class="va">hp</span>, data <span class="op">=</span> <span class="va">mtcars</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">predictions</span> <span class="op">&lt;-</span> <span class="fu">ggemmeans</span><span class="op">(</span><span class="va">fit</span>, terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>wt <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">3</span><span class="op">)</span>, hp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">150</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">predictions</span>, terms_to_colnames <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   wt predicted std.error conf.low conf.high  hp</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  2  26.29431 0.7438564 24.77296  27.81567 100</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  2  24.70567 0.9135792 22.83719  26.57415 150</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  3  22.41648 0.5748499 21.24078  23.59218 100</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4  3  20.82784 0.4851681 19.83556  21.82012 150</span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

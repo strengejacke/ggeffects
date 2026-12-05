@@ -166,9 +166,11 @@ ggpredict(
 
 - terms_to_colnames:
 
-  Logical, if `TRUE`, standardized column names (like `"x"`, `"group"`
-  or `"facet"`) are replaced by the variable names of the focal
-  predictors specified in `terms`.
+  Logical. Supply this argument to
+  [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) after
+  computing predictions. When `TRUE`, standardized column names such as
+  `"x"`, `"group"`, and `"facet"` use the focal predictor names from
+  `terms`.
 
 - model:
 
@@ -530,3 +532,16 @@ columns:
 Please see
 [`?predict_response`](https://strengejacke.github.io/ggeffects/reference/predict_response.md)
 for details and examples.
+
+## Examples
+
+``` r
+fit <- lm(mpg ~ wt + hp, data = mtcars)
+predictions <- ggemmeans(fit, terms = list(wt = c(2, 3), hp = c(100, 150)))
+as.data.frame(predictions, terms_to_colnames = TRUE)
+#>   wt predicted std.error conf.low conf.high  hp
+#> 1  2  26.29431 0.7438564 24.77296  27.81567 100
+#> 2  2  24.70567 0.9135792 22.83719  26.57415 150
+#> 3  3  22.41648 0.5748499 21.24078  23.59218 100
+#> 4  3  20.82784 0.4851681 19.83556  21.82012 150
+```
