@@ -134,7 +134,10 @@ show_palettes()
 
   Character vector with color values in hex-format, valid color value
   names (see `demo("colors")`) or a name of a ggeffects-color-palette
-  (see `ggeffects_palette()`).
+  (see `ggeffects_palette()`). When `show_data = TRUE` and the grouping
+  variable is numeric, supplying one color per prediction group fixes
+  the colors at the prediction values. The raw data colors interpolate
+  between those values.
 
   Following options are valid for `colors`:
 

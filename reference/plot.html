@@ -195,7 +195,10 @@ on this argument.</p></dd>
 <dt id="arg-colors">colors<a class="anchor" aria-label="anchor" href="#arg-colors"></a></dt>
 <dd><p>Character vector with color values in hex-format, valid
 color value names (see <code>demo("colors")</code>) or a name of a
-ggeffects-color-palette (see <code>ggeffects_palette()</code>).</p>
+ggeffects-color-palette (see <code>ggeffects_palette()</code>).
+When <code>show_data = TRUE</code> and the grouping variable is numeric, supplying
+one color per prediction group fixes the colors at the prediction values.
+The raw data colors interpolate between those values.</p>
 <p>Following options are valid for <code>colors</code>:</p><ul><li><p>If not specified, the color brewer palette <code>"Set1"</code> will be used.</p></li>
 <li><p>If <code>"gs"</code>, a greyscale will be used.</p></li>
 <li><p>If <code>"bw"</code>, the plot is black/white and uses different line types to

@@ -16,6 +16,10 @@ CRAN release: 2026-12-03
 
 ### Bug fixes
 
+- Plot colors supplied for each numeric prediction group are preserved
+  when `show_data = TRUE`
+  ([\#404](https://github.com/strengejacke/ggeffects/issues/404)).
+
 - Prediction groups for numeric conditioning values are dodged on
   categorical axes when `show_data = TRUE`
   ([\#654](https://github.com/strengejacke/ggeffects/issues/654)).
@@ -31,6 +35,8 @@ CRAN release: 2026-12-03
 - Fixed issue with wrong calculation of degrees of freedom when pooling
   predictions.
 
+- Preserve prediction rows when checking labels for plots and summaries.
+
 - For binomial-logit `glmmTMB` models with one random intercept and no
   zero inflation, `ggpredict(bias_correction = TRUE)` averages
   fixed-effect predictions over the fitted random-intercept distribution
@@ -38,6 +44,11 @@ CRAN release: 2026-12-03
   [`pool_predictions()`](https://strengejacke.github.io/ggeffects/reference/pool_predictions.md)
   pools the integrated probabilities on the marginal logit scale
   ([\#684](https://github.com/strengejacke/ggeffects/issues/684)).
+
+- `ggpredict(bias_correction = TRUE)` now applies the correction once to
+  each estimate and confidence limit for *lme4* mixed models. The
+  corrected estimate is also returned when confidence limits are omitted
+  ([\#659](https://github.com/strengejacke/ggeffects/issues/659)).
 
 ## ggeffects 2.3.2
 
