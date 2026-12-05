@@ -101,9 +101,9 @@ scale instead of predicted probabilities for each response level.}
 \item{stringsAsFactors}{logical: should the character vector be converted
     to a factor?}
 
-\item{terms_to_colnames}{Logical, if \code{TRUE}, standardized column names (like
-\code{"x"}, \code{"group"} or \code{"facet"}) are replaced by the variable names of the focal
-predictors specified in \code{terms}.}
+\item{terms_to_colnames}{Logical. Supply this argument to \code{as.data.frame()}
+after computing predictions. When \code{TRUE}, standardized column names such as
+\code{"x"}, \code{"group"}, and \code{"facet"} use the focal predictor names from \code{terms}.}
 
 \item{model}{A model object, or a list of model objects.}
 
@@ -405,4 +405,11 @@ the preferred way to do this now.
 }
 \details{
 Please see \code{?predict_response} for details and examples.
+}
+\examples{
+\dontshow{if (requireNamespace("emmeans", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+fit <- lm(mpg ~ wt + hp, data = mtcars)
+predictions <- ggemmeans(fit, terms = list(wt = c(2, 3), hp = c(100, 150)))
+as.data.frame(predictions, terms_to_colnames = TRUE)
+\dontshow{\}) # examplesIf}
 }
