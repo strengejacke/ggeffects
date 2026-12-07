@@ -33,6 +33,7 @@ jobs:
           pak-version: devel
           dependencies: '"hard"'
           extra-packages: |
+            any::knitr
             any::rcmdcheck
             any::urlchecker
       - name: Run URL checker
