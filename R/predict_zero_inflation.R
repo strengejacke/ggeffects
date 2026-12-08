@@ -144,6 +144,11 @@
         keep <- NULL
       }
 
+      # ordered factors must keep their (polynomial) contrasts, else
+      # model.matrix() uses treatment contrasts and columns do not match
+      # the coefficients of the model
+      newdata <- .restore_ordered_factors(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
+
       x.cond <- stats::model.matrix(condformula, newdata)
       beta.cond <- lme4::fixef(model)$cond
 
@@ -280,6 +285,16 @@
 
 
 
+
+
+.restore_ordered_factors <- function(newdata, model_frame) {
+  for (i in intersect(colnames(newdata), colnames(model_frame))) {
+    if (is.ordered(model_frame[[i]]) && !is.ordered(newdata[[i]])) {
+      newdata[[i]] <- factor(as.character(newdata[[i]]), levels = levels(model_frame[[i]]), ordered = TRUE)
+    }
+  }
+  newdata
+}
 
 
 .rows_to_keep <- function(model, newdata, condformula, ziformula, terms, typical, condition) {
