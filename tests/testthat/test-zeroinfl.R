@@ -230,3 +230,15 @@ test_that("pscl, zero-inflated CIs for ordered factors match those of unordered 
   expect_equal(out_o$conf.low, out_f$conf.low, tolerance = 0.02)
   expect_equal(out_o$conf.high, out_f$conf.high, tolerance = 0.02)
 })
+
+test_that("pscl, predictions without CI if simulation returns a warning", {
+  data(Salamanders, package = "glmmTMB")
+  m <- pscl::zeroinfl(count ~ mined | mined, dist = "poisson", data = Salamanders)
+  local_mocked_bindings(.simulate_zi_predictions = function(...) simpleWarning("simulation failed"))
+  expect_output(predict_response(m, "mined", type = "zero_inflated"), "could not be computed")
+  junk <- capture.output({
+    out <- predict_response(m, "mined", type = "zero_inflated")
+  })
+  expect_true(all(is.na(out$conf.low)))
+  expect_false(anyNA(out$predicted))
+})

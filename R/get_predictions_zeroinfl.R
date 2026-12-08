@@ -85,7 +85,7 @@ get_predictions.zeroinfl <- function(model,
 
     prdat.sim <- .simulate_zi_predictions(model, newdata, nsim, terms, typical, condition)
 
-    if (is.null(prdat.sim) || inherits(prdat.sim, c("error", "simpleError"))) {
+    if (is.null(prdat.sim) || inherits(prdat.sim, c("error", "warning"))) {
       insight::print_color("Error: Confidence intervals could not be computed.\n", "red")
       cat("Possibly a polynomial term is held constant (and does not appear in the `terms`-argument). Or try reducing number of simulation, using argument `nsim` (e.g. `nsim = 100`).\n")
 
