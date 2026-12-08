@@ -789,3 +789,16 @@ test_that("glmmTMB, inverse-link", {
   )
   expect_true(all(out$predicted > out$conf.low))
 })
+
+test_that("ggpredict, glmmTMB, zero-inflated CI with factor in condition", {
+  out <- ggpredict(
+    m5,
+    "mined",
+    type = "zero_inflated",
+    condition = c(spp = "GP"),
+    verbose = FALSE
+  )
+  expect_false(anyNA(out$conf.low))
+  expect_false(anyNA(out$conf.high))
+  expect_true(all(out$conf.low < out$predicted))
+})

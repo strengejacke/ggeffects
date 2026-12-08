@@ -144,6 +144,10 @@
         keep <- NULL
       }
 
+      # factors that are held constant (e.g. via `condition`) have only one
+      # level in the data grid, which breaks `model.matrix()`. Restore all levels.
+      newdata <- .restore_factor_levels(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
+
       x.cond <- stats::model.matrix(condformula, newdata)
       beta.cond <- lme4::fixef(model)$cond
 
@@ -280,6 +284,16 @@
 
 
 
+
+
+.restore_factor_levels <- function(newdata, model_frame) {
+  for (i in intersect(colnames(newdata), colnames(model_frame))) {
+    if (is.factor(newdata[[i]]) && is.factor(model_frame[[i]]) && nlevels(newdata[[i]]) < nlevels(model_frame[[i]])) {
+      newdata[[i]] <- factor(as.character(newdata[[i]]), levels = levels(model_frame[[i]]))
+    }
+  }
+  newdata
+}
 
 
 .rows_to_keep <- function(model, newdata, condformula, ziformula, terms, typical, condition) {
