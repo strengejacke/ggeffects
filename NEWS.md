@@ -35,6 +35,12 @@
   estimate and confidence limit for *lme4* mixed models. The corrected estimate
   is also returned when confidence limits are omitted (#659).
 
+* `ggpredict()` with `type = "zero_inflated"` returns predictions without
+  confidence intervals when the simulation of intervals fails. Before, it
+  stopped with an unrelated error for *glmmTMB* models with `verbose = FALSE`,
+  and for *glmmTMB*, *pscl* and *GLMMadaptive* models when the simulation
+  returned a warning.
+
 * Fixed wrong confidence intervals when a character predictor is held constant
   and standard errors are computed from the model matrix (for example with
   `vcov = "HC3"`, or for `geeglm()` models). Before, `poly()` and `scale()`

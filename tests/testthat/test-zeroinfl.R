@@ -213,3 +213,15 @@ test_that("pscl, validate all functions against predict", {
   expect_equal(out1, out3$predicted, tolerance = 1e-3, ignore_attr = TRUE)
   expect_equal(out1, out4$estimate, tolerance = 1e-3, ignore_attr = TRUE)
 })
+
+test_that("pscl, predictions without CI if simulation returns a warning", {
+  data(Salamanders, package = "glmmTMB")
+  m <- pscl::zeroinfl(count ~ mined | mined, dist = "poisson", data = Salamanders)
+  local_mocked_bindings(.simulate_zi_predictions = function(...) simpleWarning("simulation failed"))
+  expect_output(predict_response(m, "mined", type = "zero_inflated"), "could not be computed")
+  junk <- capture.output({
+    out <- predict_response(m, "mined", type = "zero_inflated")
+  })
+  expect_true(all(is.na(out$conf.low)))
+  expect_false(anyNA(out$predicted))
+})
