@@ -203,6 +203,8 @@
         keep <- NULL
       }
 
+      newdata <- .restore_ordered_factors(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
+
       x.cond <- stats::model.matrix(condformula, newdata)
       beta.cond <- lme4::fixef(model, sub_model = "main")
 
@@ -254,6 +256,8 @@
       } else {
         keep <- NULL
       }
+
+      newdata <- .restore_ordered_factors(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
 
       x.cond <- stats::model.matrix(condformula, model = "count", data = newdata)
       beta.cond <- stats::coef(model, model = "count")

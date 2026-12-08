@@ -66,3 +66,32 @@ test_that("ggpredict", {
     }
   )
 })
+
+test_that("ggpredict, zero-inflated, ordered factors", {
+  set.seed(123)
+  d <- data.frame(g = sample(c("lo", "mid", "hi"), 400, replace = TRUE), x = rnorm(400), id = rep(1:40, each = 10))
+  d$f <- factor(d$g, levels = c("lo", "mid", "hi"))
+  d$o <- factor(d$g, levels = c("lo", "mid", "hi"), ordered = TRUE)
+  d$y <- rpois(400, exp(0.3 + 0.3 * d$x + 0.4 * as.integer(d$f))) * rbinom(400, 1, 0.7)
+  m_f <- GLMMadaptive::mixed_model(
+    y ~ x + f,
+    random = ~ 1 | id,
+    zi_fixed = ~f,
+    family = GLMMadaptive::zi.poisson(),
+    data = d
+  )
+  m_o <- GLMMadaptive::mixed_model(
+    y ~ x + o,
+    random = ~ 1 | id,
+    zi_fixed = ~o,
+    family = GLMMadaptive::zi.poisson(),
+    data = d
+  )
+  set.seed(1)
+  out_f <- suppressMessages(ggpredict(m_f, "f", type = "zero_inflated", nsim = 5000))
+  set.seed(1)
+  out_o <- suppressMessages(ggpredict(m_o, "o", type = "zero_inflated", nsim = 5000))
+  expect_equal(out_o$predicted, out_f$predicted, tolerance = 0.02)
+  expect_equal(out_o$conf.low, out_f$conf.low, tolerance = 0.02)
+  expect_equal(out_o$conf.high, out_f$conf.high, tolerance = 0.02)
+})
