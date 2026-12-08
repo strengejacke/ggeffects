@@ -35,6 +35,12 @@
   estimate and confidence limit for *lme4* mixed models. The corrected estimate
   is also returned when confidence limits are omitted (#659).
 
+* Predictions with `type = "zero_inflated"` for models from *glmmTMB*, *pscl*
+  and *GLMMadaptive* use polynomial contrasts for ordered factors when
+  simulating confidence intervals. Before, ordered factors got treatment
+  contrasts, which gave wrong confidence intervals (and wrong predictions for
+  *GLMMadaptive*).
+
 * `ggpredict()` with `type = "zero_inflated"` returns predictions without
   confidence intervals when the simulation of intervals fails. Before, it
   stopped with an unrelated error for *glmmTMB* models with `verbose = FALSE`,
