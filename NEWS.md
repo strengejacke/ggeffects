@@ -35,9 +35,11 @@
   estimate and confidence limit for *lme4* mixed models. The corrected estimate
   is also returned when confidence limits are omitted (#659).
 
-* Confidence intervals for predictions with a robust `vcov` no longer lose the
-  `poly()` or `scale()` basis when a character or factor predictor is held at a
-  single value.
+* Fixed wrong confidence intervals when a character predictor is held constant
+  and standard errors are computed from the model matrix (for example with
+  `vcov = "HC3"`, or for `geeglm()` models). Before, `poly()` and `scale()`
+  terms lost their basis, which also affected models with interactions or
+  offsets.
 
 # ggeffects 2.3.2
 

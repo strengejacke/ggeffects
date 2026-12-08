@@ -210,15 +210,15 @@ vcov.ggeffects <- function(object,
     # model_terms <- stats::reformulate(all_terms, response = insight::find_response(model))
     # vcm <- vcm[!nlevels_terms, !nlevels_terms, drop = FALSE]
 
-    # for the model matrix, we need the variable names, not the term notation
-    # thus, we "reformulate" the terms
-    # if we have a "terms" object, we drop the constant factors from it, so
-    # attributes like "predvars" (the basis of poly() or scale()) are preserved
-    drop_terms <- which(attr(model_terms, "term.labels") %in% colnames(newdata)[nlevels_terms])
+    # if we have a "terms" object, we drop the constant factors (and all terms
+    # that include them) from it, so attributes like "predvars" (the basis of
+    # poly() or scale()) are preserved
     reduced_terms <- NULL
-    if (inherits(model_terms, "terms") && length(drop_terms)) {
-      reduced_terms <- .safe(stats::drop.terms(model_terms, drop_terms, keep.response = TRUE))
+    if (inherits(model_terms, "terms")) {
+      reduced_terms <- .safe(.drop_constant_terms(model_terms, colnames(newdata)[nlevels_terms]))
     }
+    # else, for the model matrix, we need the variable names, not the term
+    # notation - thus, we "reformulate" the terms
     if (is.null(reduced_terms)) {
       reduced_terms <- stats::reformulate(
         all.vars(stats::reformulate(all_terms)),
@@ -368,6 +368,30 @@ vcov.ggeffects <- function(object,
   }
 
   result
+}
+
+
+.drop_constant_terms <- function(model_terms, constant_vars) {
+  term_factors <- attr(model_terms, "factors")
+  constant_vars <- intersect(constant_vars, rownames(term_factors))
+  if (!length(constant_vars)) {
+    return(NULL)
+  }
+  drop_terms <- which(colSums(term_factors[constant_vars, , drop = FALSE]) > 0)
+  reduced_terms <- stats::drop.terms(model_terms, drop_terms, keep.response = TRUE)
+  # drop.terms() subsets "predvars" by term position, which does not match the
+  # variables for offsets or interactions, so we match variables by name
+  predvars <- attr(model_terms, "predvars")
+  if (!is.null(predvars)) {
+    old_vars <- vapply(as.list(attr(model_terms, "variables"))[-1], insight::safe_deparse, character(1))
+    new_vars <- vapply(as.list(attr(reduced_terms, "variables"))[-1], insight::safe_deparse, character(1))
+    keep_vars <- match(new_vars, old_vars)
+    if (anyNA(keep_vars)) {
+      return(NULL)
+    }
+    attr(reduced_terms, "predvars") <- predvars[c(1, keep_vars + 1)]
+  }
+  reduced_terms
 }
 
 
