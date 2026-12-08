@@ -21,7 +21,7 @@ What you basically would need for your workflow is:
 and
 [`plot()`](https://strengejacke.github.io/ggeffects/reference/plot.md).
 
-## ![](../reference/figures/summary.png) Summary of most important points:
+![](../reference/figures/summary.png) Summary of most important points:
 
 - The aim of the *ggeffects-package* is to understand your model and
   look at how predictors are associated with the outcome. This is

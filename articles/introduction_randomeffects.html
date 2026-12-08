@@ -124,7 +124,7 @@
   color: #d32626;
 }
 
-.callout-tip h1, .callout-tip h2 {
+.callout-tip h1, .callout-tip h2, .callout-tip-header {
   font-size: 1.3em;
   color: #d32626;
   padding: 3px;
@@ -132,6 +132,7 @@
   background-color: #fbd46d;
   margin-bottom: 15px;
   margin-top: 0px;
+  font-weight: bold;
 }</style>
 <p>This vignette shows how to calculate adjusted predictions for mixed
 models. However, for mixed models, since random effects are involved, we
@@ -140,10 +141,10 @@ predictions</em>. We also have to distinguish between
 <em>population-level</em> and <em>unit-level</em> predictions.</p>
 <p>But one thing at a time…</p>
 <div class="callout-tip">
-<h1>
+<div class="callout-tip-header">
 <img src="../reference/figures/summary.png" width="20" height="17" style="vertical-align:middle">
 Summary of most important points:
-</h1>
+</div>
 <ul>
 <li>
 Predictions can be made on the population-level or for each level of the grouping variable (unit-level). If unit-level predictions are requested, you need to set 

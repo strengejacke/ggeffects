@@ -8,7 +8,7 @@ console. Most of the options can be controlled via the
 documented in detail
 [here](https://strengejacke.github.io/ggeffects/reference/print.html).
 
-## ![](../reference/figures/summary.png) Summary of most important points:
+![](../reference/figures/summary.png) Summary of most important points:
 
 - By default, results are printed as nicely formatted tables to the R
   console. If there's more than one focal term, a separate table is
@@ -425,7 +425,7 @@ package first. By default, {tinytable} is used, but you can switch to
 [TABLE]
 
 Predicted values of Total score BARTHEL INDEX
-{#tinytable_utjhex41e9em2ejisfp9 .table .tinytable
+{#tinytable_b062j7nvbefaye6r9p57 .table .tinytable
 style="width: auto; margin-left: auto; margin-right: auto;"
 quarto-disable-processing="true"}
 
@@ -450,7 +450,7 @@ quarto-disable-processing="true"}
 | high level of education |  |  | 85.39 (78.86, 91.92) |
 
 Predicted values of Total score BARTHEL INDEX
-{#tinytable_q24hhae3jtwbq15pqvdu .table .tinytable
+{#tinytable_04cepheryg7tqiesktfo .table .tinytable
 style="width: auto; margin-left: auto; margin-right: auto;"
 quarto-disable-processing="true"}
 
@@ -471,7 +471,7 @@ using the `theme` argument, which must be one of `"default"`,
 [TABLE]
 
 Predicted values of Total score BARTHEL INDEX
-{#tinytable_37amlwmmnfkfdhghmfkj .table .tinytable
+{#tinytable_pc6nwn2svte0fjcjqugn .table .tinytable
 style="width: auto; margin-left: auto; margin-right: auto;"
 quarto-disable-processing="true"}
 
@@ -483,7 +483,7 @@ quarto-disable-processing="true"}
 [TABLE]
 
 Predicted values of Total score BARTHEL INDEX
-{#tinytable_sobgy4ux2xal3ujs74lv .table .tinytable
+{#tinytable_64jhrq9rywo2wtsk4lvu .table .tinytable
 style="width: auto; margin-left: auto; margin-right: auto;"
 quarto-disable-processing="true"}
 
@@ -501,7 +501,7 @@ etc.
 [TABLE]
 
 Predicted values of Total score BARTHEL INDEX
-{#tinytable_5i7i5bfdep4gm87nf138 .table .tinytable
+{#tinytable_1cyi9jtvlggj2shdxosp .table .tinytable
 style="width: auto; margin-left: auto; margin-right: auto;"
 quarto-disable-processing="true"}
 

@@ -14,7 +14,7 @@ variables) of interest, but each model term can be limited to certain
 plot adjusted predictions for (grouping) terms at specific values only,
 or to define values for the main effect of interest.
 
-## ![](../reference/figures/summary.png) Summary of most important points:
+![](../reference/figures/summary.png) Summary of most important points:
 
 - The `terms` argument is not only used to define the focal terms, but
   also allows to specify meaningful values, at which predictions are

@@ -16,6 +16,11 @@ CRAN release: 2026-12-03
 
 ### Bug fixes
 
+- [`ggpredict()`](https://strengejacke.github.io/ggeffects/reference/ggpredict.md)
+  for `lme` and `gls` models no longer fails when a character predictor
+  is held at a single value (reprex in
+  [\#467](https://github.com/strengejacke/ggeffects/issues/467)).
+
 - Plot colors supplied for each numeric prediction group are preserved
   when `show_data = TRUE`
   ([\#404](https://github.com/strengejacke/ggeffects/issues/404)).
@@ -49,6 +54,19 @@ CRAN release: 2026-12-03
   each estimate and confidence limit for *lme4* mixed models. The
   corrected estimate is also returned when confidence limits are omitted
   ([\#659](https://github.com/strengejacke/ggeffects/issues/659)).
+
+- Predictions with `type = "zero_inflated"` for models from *glmmTMB*,
+  *pscl* and *GLMMadaptive* use polynomial contrasts for ordered factors
+  when simulating confidence intervals. Before, ordered factors got
+  treatment contrasts, which gave wrong confidence intervals (and wrong
+  predictions for *GLMMadaptive*).
+
+- [`ggpredict()`](https://strengejacke.github.io/ggeffects/reference/ggpredict.md)
+  with `type = "zero_inflated"` returns predictions without confidence
+  intervals when the simulation of intervals fails. Before, it stopped
+  with an unrelated error for *glmmTMB* models with `verbose = FALSE`,
+  and for *glmmTMB*, *pscl* and *GLMMadaptive* models when the
+  simulation returned a warning.
 
 - Fixed wrong confidence intervals when a character predictor is held
   constant and standard errors are computed from the model matrix (for

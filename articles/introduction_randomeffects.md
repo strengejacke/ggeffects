@@ -8,7 +8,7 @@ predictions.
 
 But one thing at a time…
 
-# ![](../reference/figures/summary.png) Summary of most important points:
+![](../reference/figures/summary.png) Summary of most important points:
 
 - Predictions can be made on the population-level or for each level of
   the grouping variable (unit-level). If unit-level predictions are

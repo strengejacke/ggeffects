@@ -34,7 +34,7 @@ The steps we are showing here are:
     variation between intersectional dimensions, as well as testing
     specific strata for significant differences.
 
-# ![](../reference/figures/summary.png) Summary of most important points:
+![](../reference/figures/summary.png) Summary of most important points:
 
 - The MAIHDA framework is a new gold standard for quantitative
   intersectional analysis of inequity. This approach involves multilevel
