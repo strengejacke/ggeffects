@@ -288,8 +288,12 @@
 
 .restore_factor_levels <- function(newdata, model_frame) {
   for (i in intersect(colnames(newdata), colnames(model_frame))) {
-    if (is.factor(newdata[[i]]) && is.factor(model_frame[[i]]) && nlevels(newdata[[i]]) < nlevels(model_frame[[i]])) {
-      newdata[[i]] <- factor(as.character(newdata[[i]]), levels = levels(model_frame[[i]]))
+    # `model.matrix()` converts character vectors into factors
+    if (is.factor(model_frame[[i]]) || is.character(model_frame[[i]])) {
+      model_levels <- levels(as.factor(model_frame[[i]]))
+      if (nlevels(as.factor(newdata[[i]])) < length(model_levels)) {
+        newdata[[i]] <- factor(as.character(newdata[[i]]), levels = model_levels)
+      }
     }
   }
   newdata

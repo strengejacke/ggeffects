@@ -10,8 +10,8 @@
 ## Bug fixes
 
 * `ggpredict()` with `type = "zero_inflated"` for `glmmTMB` models returns
-  confidence intervals when a factor is held at a single level via
-  `condition` (#231).
+  confidence intervals when a factor or character predictor is held at a
+  single level via `condition` (#231).
 
 * Plot colors supplied for each numeric prediction group are preserved when
   `show_data = TRUE` (#404).

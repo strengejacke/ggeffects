@@ -801,4 +801,16 @@ test_that("ggpredict, glmmTMB, zero-inflated CI with factor in condition", {
   expect_false(anyNA(out$conf.low))
   expect_false(anyNA(out$conf.high))
   expect_true(all(out$conf.low < out$predicted))
+  # character predictor
+  d <- Salamanders
+  d$spp <- as.character(d$spp)
+  m <- glmmTMB::glmmTMB(
+    count ~ spp + mined + cover + (1 | site),
+    ziformula = ~ spp + mined,
+    family = glmmTMB::truncated_poisson(),
+    data = d
+  )
+  out <- ggpredict(m, "mined", type = "zero_inflated", condition = c(spp = "GP"), verbose = FALSE)
+  expect_false(anyNA(out$conf.low))
+  expect_true(all(out$conf.low < out$predicted))
 })
