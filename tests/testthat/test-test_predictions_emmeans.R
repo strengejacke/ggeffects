@@ -290,3 +290,15 @@ test_that("test_predictions, engine emmeans, condition is respected", {
   ))
   expect_equal(test_predictions(m, "g")$Contrast, em$estimate, tolerance = 1e-6)
 })
+
+test_that("test_predictions, engine emmeans, margin average works for lm", {
+  d <- na.omit(datasets::penguins)
+  m <- lm(body_mass ~ flipper_len + sex + species, data = d)
+  out <- test_predictions(m, "species", margin = "average")
+  em <- as.data.frame(emmeans::contrast(
+    emmeans::emmeans(m, ~species, weights = "proportional"),
+    method = "pairwise",
+    adjust = "none"
+  ))
+  expect_equal(out$Contrast, em$estimate, tolerance = 1e-4)
+})

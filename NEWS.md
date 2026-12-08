@@ -9,6 +9,10 @@
 
 ## Bug fixes
 
+* `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
+  no longer fails with "logical subscript too long" when testing categorical
+  focal terms (#668).
+
 * Plot colors supplied for each numeric prediction group are preserved when
   `show_data = TRUE` (#404).
 
