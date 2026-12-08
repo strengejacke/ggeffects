@@ -34,13 +34,19 @@ get_predictions.lme <- function(model,
     pr.type <- "response"
   }
 
-  prdat <- suppressWarnings(stats::predict(
-    model,
-    newdata = data_grid,
-    type = pr.type,
-    level = 0, # always population level, see #267
-    ...
-  ))
+  prdat <- tryCatch(
+    suppressWarnings(stats::predict(
+      model,
+      newdata = data_grid,
+      type = pr.type,
+      level = 0, # always population level, see #267
+      ...
+    )),
+    # `predict.lme()` fails for character predictors that are held constant,
+    # because the data grid contains only one value, so we compute the
+    # population-level predictions from the model matrix
+    error = function(e) .predict_lme_fixed(model, data_grid, e)
+  )
 
   # copy predictions
   data_grid$predicted <- as.vector(prdat)
@@ -100,3 +106,27 @@ get_predictions.glmmPQL <- get_predictions.lme
 
 #' @export
 get_predictions.plm <- get_predictions.lme
+
+
+.predict_lme_fixed <- function(model, data_grid, error) {
+  model_frame <- insight::get_data(model, source = "frame", verbose = FALSE)
+  xlev <- lapply(model_frame[vapply(model_frame, is.character, logical(1))], function(i) sort(unique(i)))
+  xlev <- xlev[names(xlev) %in% colnames(data_grid)]
+  if (length(xlev) == 0L || !inherits(model, c("lme", "gls"))) {
+    stop(error)
+  }
+  out <- .safe({
+    # the terms of the model keep data-dependent bases, e.g. of `poly()`
+    model_terms <- stats::delete.response(stats::terms(model))
+    mf <- stats::model.frame(model_terms, data = data_grid, xlev = xlev, na.action = stats::na.pass)
+    mm <- stats::model.matrix(model_terms, mf, contrasts.arg = model$contrasts)
+    beta <- if (inherits(model, "lme")) nlme::fixef(model) else stats::coef(model)
+    if (setequal(colnames(mm), names(beta))) {
+      drop(mm[, names(beta), drop = FALSE] %*% beta)
+    }
+  })
+  if (is.null(out)) {
+    stop(error)
+  }
+  out
+}

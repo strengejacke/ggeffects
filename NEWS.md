@@ -9,6 +9,9 @@
 
 ## Bug fixes
 
+* `ggpredict()` for `lme` and `gls` models no longer fails when a character
+  predictor is held at a single value (reprex in #467).
+
 * Plot colors supplied for each numeric prediction group are preserved when
   `show_data = TRUE` (#404).
 
