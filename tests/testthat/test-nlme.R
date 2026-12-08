@@ -66,11 +66,19 @@ test_that("ggpredict, lme, type=re", {
 test_that("ggpredict, lme with character predictor", {
   d <- nlme::Orthodont
   d$sex_chr <- as.character(d$Sex)
+  # factor with the same levels (and reference level) as the character vector
+  d$sex_fct <- factor(d$sex_chr)
   m_chr <- nlme::lme(distance ~ age + sex_chr, data = d, random = ~ 1 | Subject)
-  m_fct <- nlme::lme(distance ~ age + Sex, data = d, random = ~ 1 | Subject)
+  m_fct <- nlme::lme(distance ~ age + sex_fct, data = d, random = ~ 1 | Subject)
   out <- ggpredict(m_chr, "age", condition = c(sex_chr = "Male"))
-  ref <- ggpredict(m_fct, "age", condition = c(Sex = "Male"))
+  ref <- ggpredict(m_fct, "age", condition = c(sex_fct = "Male"))
   expect_equal(out$predicted, ref$predicted, tolerance = 1e-4)
-  expect_false(anyNA(out$conf.low))
+  expect_equal(out$conf.low, ref$conf.low, tolerance = 1e-4)
   expect_false(anyNA(ggpredict(m_chr, "age")$predicted))
+  # data-dependent bases, e.g. of poly(), are taken from the model
+  m_chr <- nlme::lme(distance ~ poly(age, 2) + sex_chr, data = d, random = ~ 1 | Subject)
+  m_fct <- nlme::lme(distance ~ poly(age, 2) + sex_fct, data = d, random = ~ 1 | Subject)
+  out <- ggpredict(m_chr, "age [8, 10, 14]", condition = c(sex_chr = "Male"), verbose = FALSE)
+  ref <- ggpredict(m_fct, "age [8, 10, 14]", condition = c(sex_fct = "Male"), verbose = FALSE)
+  expect_equal(out$predicted, ref$predicted, tolerance = 1e-4)
 })

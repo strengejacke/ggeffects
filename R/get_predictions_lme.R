@@ -112,12 +112,21 @@ get_predictions.plm <- get_predictions.lme
   model_frame <- insight::get_data(model, source = "frame", verbose = FALSE)
   xlev <- lapply(model_frame[vapply(model_frame, is.character, logical(1))], function(i) sort(unique(i)))
   xlev <- xlev[names(xlev) %in% colnames(data_grid)]
-  model_terms <- stats::delete.response(stats::terms(stats::formula(model)))
-  mf <- stats::model.frame(model_terms, data = data_grid, xlev = xlev, na.action = stats::na.pass)
-  mm <- stats::model.matrix(model_terms, mf, contrasts.arg = model$contrasts)
-  beta <- nlme::fixef(model)
-  if (length(xlev) == 0L || !all(colnames(mm) %in% names(beta))) {
+  if (length(xlev) == 0L || !inherits(model, c("lme", "gls"))) {
     stop(error)
   }
-  drop(mm[, names(beta), drop = FALSE] %*% beta)
+  out <- .safe({
+    # the terms of the model keep data-dependent bases, e.g. of `poly()`
+    model_terms <- stats::delete.response(stats::terms(model))
+    mf <- stats::model.frame(model_terms, data = data_grid, xlev = xlev, na.action = stats::na.pass)
+    mm <- stats::model.matrix(model_terms, mf, contrasts.arg = model$contrasts)
+    beta <- if (inherits(model, "lme")) nlme::fixef(model) else stats::coef(model)
+    if (setequal(colnames(mm), names(beta))) {
+      drop(mm[, names(beta), drop = FALSE] %*% beta)
+    }
+  })
+  if (is.null(out)) {
+    stop(error)
+  }
+  out
 }
