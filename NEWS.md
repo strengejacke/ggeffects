@@ -9,6 +9,11 @@
 
 ## Bug fixes
 
+* `ggpredict()` for `MCMCglmm` models no longer fails with "contrasts can be
+  applied only to factors with 2 or more levels" (binary responses) or "model
+  for newdata has fixed effects absent from the original model" (predictors held
+  constant) (#130, #165).
+
 * Plot colors supplied for each numeric prediction group are preserved when
   `show_data = TRUE` (#404).
 
