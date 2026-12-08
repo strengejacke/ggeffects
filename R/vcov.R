@@ -212,10 +212,20 @@ vcov.ggeffects <- function(object,
 
     # for the model matrix, we need the variable names, not the term notation
     # thus, we "reformulate" the terms
-    model_terms <- stats::reformulate(
-      all.vars(stats::reformulate(all_terms)),
-      response = insight::find_response(model)
-    )
+    # if we have a "terms" object, we drop the constant factors from it, so
+    # attributes like "predvars" (the basis of poly() or scale()) are preserved
+    drop_terms <- which(attr(model_terms, "term.labels") %in% colnames(newdata)[nlevels_terms])
+    reduced_terms <- NULL
+    if (inherits(model_terms, "terms") && length(drop_terms)) {
+      reduced_terms <- .safe(stats::drop.terms(model_terms, drop_terms, keep.response = TRUE))
+    }
+    if (is.null(reduced_terms)) {
+      reduced_terms <- stats::reformulate(
+        all.vars(stats::reformulate(all_terms)),
+        response = insight::find_response(model)
+      )
+    }
+    model_terms <- reduced_terms
     # check which terms are in the vcov-matrix, and filter
     keep_vcov_cols <- c("(Intercept)", grep(
       paste0("(", paste0("\\Q", all_terms, "\\E", collapse = "|") , ")"),
