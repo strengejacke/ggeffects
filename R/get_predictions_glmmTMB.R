@@ -135,10 +135,6 @@ get_predictions.glmmTMB <- function(model,
             cat(sprintf("* Reason: %s\n", insight::safe_deparse(prdat.sim[[1]])))
             cat(sprintf("* Source: %s\n", insight::safe_deparse(prdat.sim[[2]])))
           }
-        } else if (any(vapply(prdat.sim, nrow, numeric(1)) == 0)) {
-          insight::format_error(
-            "Could not simulate predictions. Maybe you have used 'scale()' in the formula? If so, please standardize your data before fitting the model." # nolint
-          )
         }
 
         predicted_data$predicted <- prdat

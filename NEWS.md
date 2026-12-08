@@ -35,6 +35,10 @@
   estimate and confidence limit for *lme4* mixed models. The corrected estimate
   is also returned when confidence limits are omitted (#659).
 
+* `ggpredict()` with `type = "zero_inflated"` for `glmmTMB` models returns
+  predictions without confidence intervals when the simulation of intervals
+  fails and `verbose = FALSE`. Before, it stopped with an unrelated error.
+
 # ggeffects 2.3.2
 
 * Fixed issues related to latest _glmmTMB_ update.
