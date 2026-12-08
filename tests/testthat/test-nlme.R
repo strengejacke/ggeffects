@@ -62,3 +62,15 @@ test_that("ggpredict, lme, type=re", {
     tolerance = 1e-3
   )
 })
+
+test_that("ggpredict, lme with character predictor", {
+  d <- nlme::Orthodont
+  d$sex_chr <- as.character(d$Sex)
+  m_chr <- nlme::lme(distance ~ age + sex_chr, data = d, random = ~ 1 | Subject)
+  m_fct <- nlme::lme(distance ~ age + Sex, data = d, random = ~ 1 | Subject)
+  out <- ggpredict(m_chr, "age", condition = c(sex_chr = "Male"))
+  ref <- ggpredict(m_fct, "age", condition = c(Sex = "Male"))
+  expect_equal(out$predicted, ref$predicted, tolerance = 1e-4)
+  expect_false(anyNA(out$conf.low))
+  expect_false(anyNA(ggpredict(m_chr, "age")$predicted))
+})
