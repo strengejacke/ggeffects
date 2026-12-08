@@ -41,6 +41,12 @@
   and for *glmmTMB*, *pscl* and *GLMMadaptive* models when the simulation
   returned a warning.
 
+* Fixed wrong confidence intervals when a character predictor is held constant
+  and standard errors are computed from the model matrix (for example with
+  `vcov = "HC3"`, or for `geeglm()` models). Before, `poly()` and `scale()`
+  terms lost their basis, which also affected models with interactions or
+  offsets.
+
 # ggeffects 2.3.2
 
 * Fixed issues related to latest _glmmTMB_ update.

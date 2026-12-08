@@ -98,6 +98,31 @@ test_that("ggemmeans and clubsandwich", {
   expect_equal(out$conf.low, c(21.60913, 17.71294, 14.6084), tolerance = 1e-4)
 })
 
+test_that("robust SE with held-constant character predictor and poly()", {
+  skip_if_not_installed("sandwich")
+  set.seed(1)
+  d <- data.frame(
+    x = rnorm(100), z = rnorm(100), t = runif(100, 1, 3), g = rep(c("a", "b"), 50),
+    stringsAsFactors = FALSE
+  )
+  d$y <- d$x + 0.5 * d$x^2 + (d$g == "b") + rnorm(100)
+  d$gf <- factor(d$g)
+  formulas <- c(
+    "y ~ poly(x, 2) + %s",
+    "y ~ poly(x, 2) * %s",
+    "y ~ poly(x, 2) + offset(log(t)) + %s + scale(z)"
+  )
+  for (f in formulas) {
+    fit_chr <- glm(stats::as.formula(sprintf(f, "g")), data = d)
+    fit_fct <- glm(stats::as.formula(sprintf(f, "gf")), data = d)
+    out_chr <- predict_response(fit_chr, "x [-1, 0, 1]", condition = c(g = "a"), vcov = "HC3", verbose = FALSE)
+    out_fct <- predict_response(fit_fct, "x [-1, 0, 1]", condition = c(gf = "a"), vcov = "HC3", verbose = FALSE)
+    expect_equal(out_chr$predicted, out_fct$predicted, tolerance = 1e-4)
+    expect_equal(out_chr$conf.low, out_fct$conf.low, tolerance = 1e-4)
+    expect_equal(out_chr$conf.high, out_fct$conf.high, tolerance = 1e-4)
+  }
+})
+
 
 skip_if_not_installed("marginaleffects")
 
