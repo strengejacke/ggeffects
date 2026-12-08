@@ -425,7 +425,7 @@ package first. By default, {tinytable} is used, but you can switch to
 [TABLE]
 
 Predicted values of Total score BARTHEL INDEX
-{#tinytable_6irdbs3qlymf5ecdm5n5 .table .tinytable
+{#tinytable_utjhex41e9em2ejisfp9 .table .tinytable
 style="width: auto; margin-left: auto; margin-right: auto;"
 quarto-disable-processing="true"}
 
@@ -450,7 +450,7 @@ quarto-disable-processing="true"}
 | high level of education |  |  | 85.39 (78.86, 91.92) |
 
 Predicted values of Total score BARTHEL INDEX
-{#tinytable_7erwdeqx9k9flcdrbp0s .table .tinytable
+{#tinytable_q24hhae3jtwbq15pqvdu .table .tinytable
 style="width: auto; margin-left: auto; margin-right: auto;"
 quarto-disable-processing="true"}
 
@@ -471,7 +471,7 @@ using the `theme` argument, which must be one of `"default"`,
 [TABLE]
 
 Predicted values of Total score BARTHEL INDEX
-{#tinytable_lo2q9aogi2n88mvxgsfe .table .tinytable
+{#tinytable_37amlwmmnfkfdhghmfkj .table .tinytable
 style="width: auto; margin-left: auto; margin-right: auto;"
 quarto-disable-processing="true"}
 
@@ -483,7 +483,7 @@ quarto-disable-processing="true"}
 [TABLE]
 
 Predicted values of Total score BARTHEL INDEX
-{#tinytable_84j27an8q7j0j149f0qx .table .tinytable
+{#tinytable_sobgy4ux2xal3ujs74lv .table .tinytable
 style="width: auto; margin-left: auto; margin-right: auto;"
 quarto-disable-processing="true"}
 
@@ -501,7 +501,7 @@ etc.
 [TABLE]
 
 Predicted values of Total score BARTHEL INDEX
-{#tinytable_ky0rzh11i2atin83eavl .table .tinytable
+{#tinytable_5i7i5bfdep4gm87nf138 .table .tinytable
 style="width: auto; margin-left: auto; margin-right: auto;"
 quarto-disable-processing="true"}
 

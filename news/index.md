@@ -50,6 +50,13 @@ CRAN release: 2026-12-03
   corrected estimate is also returned when confidence limits are omitted
   ([\#659](https://github.com/strengejacke/ggeffects/issues/659)).
 
+- Fixed wrong confidence intervals when a character predictor is held
+  constant and standard errors are computed from the model matrix (for
+  example with `vcov = "HC3"`, or for `geeglm()` models). Before,
+  [`poly()`](https://rdrr.io/r/stats/poly.html) and
+  [`scale()`](https://rdrr.io/r/base/scale.html) terms lost their basis,
+  which also affected models with interactions or offsets.
+
 ## ggeffects 2.3.2
 
 CRAN release: 2025-12-16

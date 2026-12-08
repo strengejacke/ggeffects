@@ -74,6 +74,7 @@
 <li><p>Preserve prediction rows when checking labels for plots and summaries.</p></li>
 <li><p>For binomial-logit <code>glmmTMB</code> models with one random intercept and no zero inflation, <code>ggpredict(bias_correction = TRUE)</code> averages fixed-effect predictions over the fitted random-intercept distribution by default and skips the correction for unit-level predictions. <code><a href="../reference/pool_predictions.html">pool_predictions()</a></code> pools the integrated probabilities on the marginal logit scale (<a href="https://github.com/strengejacke/ggeffects/issues/684" class="external-link">#684</a>).</p></li>
 <li><p><code>ggpredict(bias_correction = TRUE)</code> now applies the correction once to each estimate and confidence limit for <em>lme4</em> mixed models. The corrected estimate is also returned when confidence limits are omitted (<a href="https://github.com/strengejacke/ggeffects/issues/659" class="external-link">#659</a>).</p></li>
+<li><p>Fixed wrong confidence intervals when a character predictor is held constant and standard errors are computed from the model matrix (for example with <code>vcov = "HC3"</code>, or for <code>geeglm()</code> models). Before, <code><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly()</a></code> and <code><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale()</a></code> terms lost their basis, which also affected models with interactions or offsets.</p></li>
 </ul></div>
 </div>
     <div class="section level2">
