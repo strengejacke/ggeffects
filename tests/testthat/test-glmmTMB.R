@@ -791,14 +791,18 @@ test_that("glmmTMB, inverse-link", {
 })
 
 
-test_that("zero-inflated predictions without CI if simulation fails, verbose = FALSE", {
+test_that("zero-inflated predictions without CI if simulation fails", {
   set.seed(123)
   d <- data.frame(g = factor(sample(c("lo", "hi"), 200, replace = TRUE)), x = rnorm(200))
   d$y <- rpois(200, exp(0.3 + 0.3 * d$x)) * rbinom(200, 1, 0.7)
   m <- glmmTMB::glmmTMB(y ~ x + g, ziformula = ~g, family = poisson, data = d)
-  local_mocked_bindings(.simulate_zi_predictions = function(...) simpleError("simulation failed"))
-  out <- predict_response(m, "g", type = "zero_inflated", verbose = FALSE)
-  expect_s3_class(out, "ggeffects")
-  expect_true(all(is.na(out$conf.low)))
-  expect_false(anyNA(out$predicted))
+  # the simulation returns the error or warning it caught
+  for (sim_result in list(simpleError("simulation failed"), simpleWarning("simulation failed"))) {
+    local_mocked_bindings(.simulate_zi_predictions = function(...) sim_result)
+    out <- predict_response(m, "g", type = "zero_inflated", verbose = FALSE)
+    expect_s3_class(out, "ggeffects")
+    expect_true(all(is.na(out$conf.low)))
+    expect_false(anyNA(out$predicted))
+    expect_output(predict_response(m, "g", type = "zero_inflated"), "simulation failed")
+  }
 })
