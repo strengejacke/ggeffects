@@ -37,7 +37,8 @@ library(htmltools)
 callout_tip <- function(header = NULL, ...) {
   div(
     class = "callout-tip",
-    tags$h1(
+    tags$div(
+      class = "callout-tip-header",
       tags$img(src = "../man/figures/summary.png", width = "20", height = "17", style = "vertical-align:middle"), # nolint
       header
     ),
