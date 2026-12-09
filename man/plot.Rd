@@ -39,6 +39,7 @@
   one_plot = TRUE,
   n_rows = NULL,
   verbose = TRUE,
+  sort = c("none", "ascending", "descending"),
   ...
 )
 
@@ -165,6 +166,10 @@ in one row. For facets, or multiple panels, plots can also be aligned in
 multiiple rows, to avoid that plots are too small.}
 
 \item{verbose}{Logical, toggle warnings and messages.}
+
+\item{sort}{Order categorical x-axis levels by their median predicted value
+across the groups and facets in the plot. Choose \code{"ascending"} or
+\code{"descending"}. The default, \code{"none"}, keeps the existing level order.}
 
 \item{...}{Further arguments passed down to \verb{ggplot::scale_y*()}, to
 control the appearance of the y-axis.}
