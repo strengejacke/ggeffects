@@ -16,6 +16,12 @@ CRAN release: 2026-12-03
 
 ### Bug fixes
 
+- [`test_predictions()`](https://strengejacke.github.io/ggeffects/reference/test_predictions.md)
+  with `margin = "average"` (or `"empirical"`, `"counterfactual"`) no
+  longer fails with “logical subscript too long” when testing
+  categorical focal terms
+  ([\#668](https://github.com/strengejacke/ggeffects/issues/668)).
+
 - [`ggpredict()`](https://strengejacke.github.io/ggeffects/reference/ggpredict.md)
   for `MCMCglmm` models no longer fails with “contrasts can be applied
   only to factors with 2 or more levels” (binary responses) or “model
