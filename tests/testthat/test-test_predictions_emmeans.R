@@ -290,3 +290,31 @@ test_that("test_predictions, engine emmeans, condition is respected", {
   ))
   expect_equal(test_predictions(m, "g")$Contrast, em$estimate, tolerance = 1e-6)
 })
+
+test_that("test_predictions, engine emmeans, margin average works", {
+  skip_if(getRversion() < "4.5.0")
+  d <- na.omit(datasets::penguins)
+  m <- lm(body_mass ~ flipper_len + sex + species, data = d)
+  out <- test_predictions(m, "species", margin = "average")
+  em <- as.data.frame(emmeans::contrast(
+    emmeans::emmeans(m, ~species, weights = "proportional"),
+    method = "pairwise",
+    adjust = "none"
+  ))
+  expect_equal(out$Contrast, em$estimate, tolerance = 1e-4)
+  # logistic regression: contrasts of averaged counterfactual predictions
+  # on the response scale
+  d$heavy <- as.integer(d$body_mass > 4000)
+  m <- glm(heavy ~ flipper_len + sex + species, data = d, family = binomial())
+  out <- test_predictions(m, "species", margin = "average")
+  mu <- vapply(levels(d$species), function(i) {
+    d$species <- factor(i, levels = levels(d$species))
+    mean(stats::predict(m, newdata = d, type = "response"))
+  }, numeric(1))
+  expect_equal(
+    out$Contrast,
+    c(mu[1] - mu[2], mu[1] - mu[3], mu[2] - mu[3]),
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+})

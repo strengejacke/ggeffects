@@ -170,7 +170,9 @@
       specs = focal,
       at = at_list,
       by = by,
-      regrid = "response",
+      # counterfactual predictions are already on the response scale, and
+      # emmeans fails when "regrid" is combined with "counterfactuals"
+      regrid = if (is.null(counterfactuals)) "response",
       counterfactuals = counterfactuals
     ))
 

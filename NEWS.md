@@ -9,6 +9,10 @@
 
 ## Bug fixes
 
+* `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
+  no longer fails with "logical subscript too long" when testing categorical
+  focal terms (#668).
+
 * `ggpredict()` for `MCMCglmm` models no longer fails with "contrasts can be
   applied only to factors with 2 or more levels" (binary responses) or "model
   for newdata has fixed effects absent from the original model" (predictors held
