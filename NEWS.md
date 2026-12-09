@@ -9,6 +9,11 @@
 
 ## Bug fixes
 
+* `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
+  otherwise transformed) response used standard errors on the transformed scale
+  for contrasts on the back-transformed scale. Confidence intervals and p-values
+  now use standard errors from the delta method (#594).
+
 * `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
   no longer fails with "logical subscript too long" when testing categorical
   focal terms (#668).

@@ -26,6 +26,7 @@
   std_erros <- attributes(object)$standard_error
   dof <- attributes(object)$df
   condition <- attributes(object)$condition
+  back_transform <- isTRUE(attributes(object)$back_transform)
   is_latent <- isTRUE(attr(object, "latent", exact = TRUE)) ||
     !is.null(attributes(object)$latent_thresholds)
 
@@ -123,6 +124,15 @@
   } else {
     # for linear models, we don't need adjustment of standard errors
     vcov_matrix <- NULL
+    # ...unless the response was back-transformed, then predictions are on the
+    # response scale, while standard errors are still on the transformed scale
+    if (back_transform) {
+      predictions$std.error <- .se_back_transformed(
+        object,
+        predictions$predicted,
+        predictions$std.error
+      )
+    }
   }
 
   # check for valid by-variable
@@ -414,4 +424,26 @@
   out$statistic <- out$Contrast / out$std.error
   out$p.value <- 2 * stats::pt(abs(out$statistic), df = df, lower.tail = FALSE)
   out
+}
+
+
+# delta method: standard errors of predictions that were back-transformed
+# from the transformed response scale, using the derivative of the inverse
+# transformation at the predicted values
+.se_back_transformed <- function(model, predicted, std_error) {
+  trans <- .safe(insight::get_transformation(model, verbose = FALSE))
+  if (is.null(trans) || is.null(trans$transformation) || is.null(trans$inverse) ||
+    identical(insight::find_transformation(model), "identity")) {
+    return(std_error)
+  }
+  link_scale <- .safe(trans$transformation(predicted))
+  if (is.null(link_scale) || anyNA(link_scale)) {
+    return(std_error)
+  }
+  h <- 1e-6 * pmax(1, abs(link_scale))
+  derivative <- (trans$inverse(link_scale + h) - trans$inverse(link_scale - h)) / (2 * h)
+  if (anyNA(derivative)) {
+    return(std_error)
+  }
+  abs(derivative) * std_error
 }
