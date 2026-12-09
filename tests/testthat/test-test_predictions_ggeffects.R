@@ -331,3 +331,18 @@ withr::with_environment(
     )
   })
 )
+
+test_that("test_predictions, log-transformed response is back-transformed (#594)", {
+  dat <- mtcars
+  dat$am_cat <- as.factor(dat$am)
+  m <- lm(log(disp) ~ am_cat, data = dat)
+
+  out <- test_predictions(m, "am_cat")
+  pr <- ggpredict(m, "am_cat", verbose = FALSE)
+  # difference of the predictions on the original response scale
+  expect_equal(out$Contrast, pr$predicted[1] - pr$predicted[2], tolerance = 1e-4, ignore_attr = TRUE)
+  expect_equal(out$Contrast, 142.8662, tolerance = 1e-4, ignore_attr = TRUE)
+  # same result as the emmeans engine
+  out_emm <- test_predictions(m, "am_cat", engine = "emmeans")
+  expect_equal(out$Contrast, out_emm$Contrast, tolerance = 1e-4, ignore_attr = TRUE)
+})
