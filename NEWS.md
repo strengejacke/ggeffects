@@ -9,6 +9,18 @@
 
 ## Bug fixes
 
+* `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
+  no longer fails with "logical subscript too long" when testing categorical
+  focal terms (#668).
+
+* `ggpredict()` for `MCMCglmm` models no longer fails with "contrasts can be
+  applied only to factors with 2 or more levels" (binary responses) or "model
+  for newdata has fixed effects absent from the original model" (predictors held
+  constant) (#130, #165).
+
+* `ggpredict()` for `lme` and `gls` models no longer fails when a character
+  predictor is held at a single value (reprex in #467).
+
 * `ggpredict()` with `type = "zero_inflated"` for `glmmTMB` models returns
   confidence intervals when a factor or character predictor is held at a
   single level via `condition` (#231).
@@ -38,6 +50,24 @@
 * `ggpredict(bias_correction = TRUE)` now applies the correction once to each
   estimate and confidence limit for *lme4* mixed models. The corrected estimate
   is also returned when confidence limits are omitted (#659).
+
+* Predictions with `type = "zero_inflated"` for models from *glmmTMB*, *pscl*
+  and *GLMMadaptive* use polynomial contrasts for ordered factors when
+  simulating confidence intervals. Before, ordered factors got treatment
+  contrasts, which gave wrong confidence intervals (and wrong predictions for
+  *GLMMadaptive*).
+
+* `ggpredict()` with `type = "zero_inflated"` returns predictions without
+  confidence intervals when the simulation of intervals fails. Before, it
+  stopped with an unrelated error for *glmmTMB* models with `verbose = FALSE`,
+  and for *glmmTMB*, *pscl* and *GLMMadaptive* models when the simulation
+  returned a warning.
+
+* Fixed wrong confidence intervals when a character predictor is held constant
+  and standard errors are computed from the model matrix (for example with
+  `vcov = "HC3"`, or for `geeglm()` models). Before, `poly()` and `scale()`
+  terms lost their basis, which also affected models with interactions or
+  offsets.
 
 # ggeffects 2.3.2
 
