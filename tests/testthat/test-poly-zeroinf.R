@@ -99,3 +99,21 @@ test_that("ggpredict, glmmTMB", {
   )
   expect_identical(ncol(pr), 7L)
 })
+
+test_that("ggpredict, glmmTMB, zero-inflated CI with spline term held constant", {
+  # https://github.com/strengejacke/ggeffects/issues/240
+  set.seed(240)
+  n <- 300
+  d <- data.frame(x1 = runif(n, 0, 100), x2 = rnorm(n))
+  d$y <- rpois(n, exp(0.5 + 0.01 * d$x1 + 0.3 * d$x2)) * rbinom(n, 1, 0.7)
+  m <- suppressWarnings(glmmTMB::glmmTMB(
+    y ~ splines::ns(x1, 3) + x2,
+    ziformula = ~1,
+    data = d,
+    family = poisson
+  ))
+  out <- suppressMessages(ggpredict(m, "x2 [-1, 0, 1]", type = "zero_inflated"))
+  expect_true(all(c("conf.low", "conf.high") %in% colnames(as.data.frame(out))))
+  expect_false(anyNA(out$conf.low))
+  expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
+})
