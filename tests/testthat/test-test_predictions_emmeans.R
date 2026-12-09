@@ -318,3 +318,25 @@ test_that("test_predictions, engine emmeans, margin average works", {
     ignore_attr = TRUE
   )
 })
+
+test_that("test_predictions, engine emmeans, log-transformed response (#594)", {
+  dat <- mtcars
+  dat$am_cat <- as.factor(dat$am)
+  m <- lm(log(disp) ~ am_cat, data = dat)
+  out <- test_predictions(m, "am_cat")
+  # difference of the back-transformed predictions
+  pr <- ggpredict(m, "am_cat", verbose = FALSE)
+  expect_equal(
+    out$Contrast,
+    pr$predicted[1] - pr$predicted[2],
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+  # delta-method confidence interval on the response scale
+  expect_equal(
+    c(out$Contrast, out$conf.low, out$conf.high),
+    c(142.8662, 76.7045, 209.0278),
+    tolerance = 1e-4,
+    ignore_attr = TRUE
+  )
+})
