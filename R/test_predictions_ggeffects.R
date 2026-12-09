@@ -432,8 +432,11 @@
 # transformation at the predicted values
 .se_back_transformed <- function(model, predicted, std_error) {
   trans <- .safe(insight::get_transformation(model, verbose = FALSE))
-  if (is.null(trans) || is.null(trans$transformation) || is.null(trans$inverse) ||
-    identical(insight::find_transformation(model), "identity")) {
+  no_transformation <- is.null(trans) ||
+    is.null(trans$transformation) ||
+    is.null(trans$inverse) ||
+    identical(insight::find_transformation(model), "identity")
+  if (no_transformation) {
     return(std_error)
   }
   link_scale <- .safe(trans$transformation(predicted))
