@@ -17,6 +17,14 @@ CRAN release: 2026-12-03
 ### Bug fixes
 
 - [`ggpredict()`](https://strengejacke.github.io/ggeffects/reference/ggpredict.md)
+  for `MCMCglmm` models no longer fails with “contrasts can be applied
+  only to factors with 2 or more levels” (binary responses) or “model
+  for newdata has fixed effects absent from the original model”
+  (predictors held constant)
+  ([\#130](https://github.com/strengejacke/ggeffects/issues/130),
+  [\#165](https://github.com/strengejacke/ggeffects/issues/165)).
+
+- [`ggpredict()`](https://strengejacke.github.io/ggeffects/reference/ggpredict.md)
   for `lme` and `gls` models no longer fails when a character predictor
   is held at a single value (reprex in
   [\#467](https://github.com/strengejacke/ggeffects/issues/467)).
