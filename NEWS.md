@@ -9,6 +9,11 @@
 
 ## Bug fixes
 
+* `ggpredict()` for `MCMCglmm` models no longer fails with "contrasts can be
+  applied only to factors with 2 or more levels" (binary responses) or "model
+  for newdata has fixed effects absent from the original model" (predictors held
+  constant) (#130, #165).
+
 * `ggpredict()` for `lme` and `gls` models no longer fails when a character
   predictor is held at a single value (reprex in #467).
 
