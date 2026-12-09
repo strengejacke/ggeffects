@@ -2,6 +2,10 @@
 
 ## New features
 
+* `ggpredict()` and `predict_response()` print a message when a random effects
+  grouping variable is a focal term and `type = "fixed"`, because the variable
+  has no effect on population-level predictions (#687).
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
