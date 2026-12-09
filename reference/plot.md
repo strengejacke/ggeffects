@@ -38,6 +38,7 @@ plot(
   one_plot = TRUE,
   n_rows = NULL,
   verbose = TRUE,
+  sort = c("none", "ascending", "descending"),
   ...
 )
 
@@ -230,6 +231,12 @@ show_palettes()
 - verbose:
 
   Logical, toggle warnings and messages.
+
+- sort:
+
+  Order categorical x-axis levels by their median predicted value across
+  the groups and facets in the plot. Choose `"ascending"` or
+  `"descending"`. The default, `"none"`, keeps the existing level order.
 
 - ...:
 

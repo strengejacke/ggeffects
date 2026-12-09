@@ -100,6 +100,7 @@ ggeffects_palette() returns show_palettes()"><meta property="og:image" content="
 <span>  one_plot <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  n_rows <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  sort <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"ascending"</span>, <span class="st">"descending"</span><span class="op">)</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -284,6 +285,12 @@ multiiple rows, to avoid that plots are too small.</p></dd>
 
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
 <dd><p>Logical, toggle warnings and messages.</p></dd>
+
+
+<dt id="arg-sort">sort<a class="anchor" aria-label="anchor" href="#arg-sort"></a></dt>
+<dd><p>Order categorical x-axis levels by their median predicted value
+across the groups and facets in the plot. Choose <code>"ascending"</code> or
+<code>"descending"</code>. The default, <code>"none"</code>, keeps the existing level order.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
