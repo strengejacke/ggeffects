@@ -35,6 +35,12 @@ CRAN release: 2026-12-03
   is held at a single value (reprex in
   [\#467](https://github.com/strengejacke/ggeffects/issues/467)).
 
+- [`ggpredict()`](https://strengejacke.github.io/ggeffects/reference/ggpredict.md)
+  with `type = "zero_inflated"` for `glmmTMB` models returns confidence
+  intervals when a factor or character predictor is held at a single
+  level via `condition`
+  ([\#231](https://github.com/strengejacke/ggeffects/issues/231)).
+
 - Plot colors supplied for each numeric prediction group are preserved
   when `show_data = TRUE`
   ([\#404](https://github.com/strengejacke/ggeffects/issues/404)).
