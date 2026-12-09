@@ -789,3 +789,37 @@ test_that("glmmTMB, inverse-link", {
   )
   expect_true(all(out$predicted > out$conf.low))
 })
+
+
+test_that("zero-inflated CIs for ordered factors match those of unordered factors", {
+  set.seed(123)
+  d <- data.frame(g = sample(c("lo", "mid", "hi"), 400, replace = TRUE), x = rnorm(400))
+  d$f <- factor(d$g, levels = c("lo", "mid", "hi"))
+  d$o <- factor(d$g, levels = c("lo", "mid", "hi"), ordered = TRUE)
+  d$y <- rpois(400, exp(0.3 + 0.3 * d$x + 0.4 * as.integer(d$f))) * rbinom(400, 1, 0.7)
+  m_f <- glmmTMB::glmmTMB(y ~ x + f, ziformula = ~f, family = poisson, data = d)
+  m_o <- glmmTMB::glmmTMB(y ~ x + o, ziformula = ~o, family = poisson, data = d)
+  set.seed(1)
+  out_f <- suppressWarnings(predict_response(m_f, "f", type = "zero_inflated", nsim = 5000))
+  set.seed(1)
+  out_o <- suppressWarnings(predict_response(m_o, "o", type = "zero_inflated", nsim = 5000))
+  expect_equal(out_o$predicted, out_f$predicted, tolerance = 1e-3)
+  expect_equal(out_o$conf.low, out_f$conf.low, tolerance = 0.02)
+  expect_equal(out_o$conf.high, out_f$conf.high, tolerance = 0.02)
+})
+
+test_that("zero-inflated predictions without CI if simulation fails", {
+  set.seed(123)
+  d <- data.frame(g = factor(sample(c("lo", "hi"), 200, replace = TRUE)), x = rnorm(200))
+  d$y <- rpois(200, exp(0.3 + 0.3 * d$x)) * rbinom(200, 1, 0.7)
+  m <- glmmTMB::glmmTMB(y ~ x + g, ziformula = ~g, family = poisson, data = d)
+  # the simulation returns the error or warning it caught
+  for (sim_result in list(simpleError("simulation failed"), simpleWarning("simulation failed"))) {
+    local_mocked_bindings(.simulate_zi_predictions = function(...) sim_result)
+    out <- predict_response(m, "g", type = "zero_inflated", verbose = FALSE)
+    expect_s3_class(out, "ggeffects")
+    expect_true(all(is.na(out$conf.low)))
+    expect_false(anyNA(out$predicted))
+    expect_output(predict_response(m, "g", type = "zero_inflated"), "simulation failed")
+  }
+})

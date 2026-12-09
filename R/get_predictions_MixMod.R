@@ -118,9 +118,9 @@ get_predictions.MixMod <- function(model,
 
       prdat.sim <- .simulate_zi_predictions(model, newdata, nsim, terms, typical, condition)
 
-      if (is.null(prdat.sim) || inherits(prdat.sim, c("error", "simpleError"))) {
+      if (is.null(prdat.sim) || inherits(prdat.sim, c("error", "warning"))) {
         insight::print_color("Error: Confidence intervals could not be computed.\n", "red")
-        if (inherits(prdat.sim, c("error", "simpleError"))) {
+        if (inherits(prdat.sim, c("error", "warning"))) {
           cat(sprintf("* Reason: %s\n", insight::safe_deparse(prdat.sim[[1]])))
           cat(sprintf("* Source: %s\n", insight::safe_deparse(prdat.sim[[2]])))
         }
