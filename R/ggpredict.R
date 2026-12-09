@@ -324,8 +324,11 @@ ggpredict_helper <- function(model,
   # on the (population-level) predictions.
   if (verbose && type == "fixed" && !is.null(random_pars)) {
     focal <- .clean_terms(terms)
-    fixed_pars <- insight::find_predictors(model, effects = "fixed", flatten = TRUE)
-    ignored <- setdiff(intersect(focal, random_pars), fixed_pars)
+    ignored <- intersect(focal, random_pars)
+    if (length(ignored) && !all(focal %in% random_pars)) {
+      fixed_pars <- insight::find_predictors(model, effects = "fixed", flatten = TRUE, verbose = FALSE)
+      ignored <- setdiff(ignored, fixed_pars)
+    }
     if (length(ignored) && !all(focal %in% random_pars)) {
       insight::format_alert(paste0(
         "The random effects grouping variable(s) ", toString(paste0("`", ignored, "`")),
