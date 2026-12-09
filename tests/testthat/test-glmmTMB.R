@@ -790,6 +790,31 @@ test_that("glmmTMB, inverse-link", {
   expect_true(all(out$predicted > out$conf.low))
 })
 
+test_that("ggpredict, glmmTMB, zero-inflated CI with factor in condition", {
+  out <- ggpredict(
+    m5,
+    "mined",
+    type = "zero_inflated",
+    condition = c(spp = "GP"),
+    verbose = FALSE
+  )
+  expect_false(anyNA(out$conf.low))
+  expect_false(anyNA(out$conf.high))
+  expect_true(all(out$conf.low < out$predicted))
+  # character predictor
+  d <- Salamanders
+  d$spp <- as.character(d$spp)
+  m <- glmmTMB::glmmTMB(
+    count ~ spp + mined + cover + (1 | site),
+    ziformula = ~ spp + mined,
+    family = glmmTMB::truncated_poisson(),
+    data = d
+  )
+  out <- ggpredict(m, "mined", type = "zero_inflated", condition = c(spp = "GP"), verbose = FALSE)
+  expect_false(anyNA(out$conf.low))
+  expect_true(all(out$conf.low < out$predicted))
+})
+
 
 test_that("zero-inflated CIs for ordered factors match those of unordered factors", {
   set.seed(123)
@@ -822,4 +847,23 @@ test_that("zero-inflated predictions without CI if simulation fails", {
     expect_false(anyNA(out$predicted))
     expect_output(predict_response(m, "g", type = "zero_inflated"), "simulation failed")
   }
+})
+
+test_that("zero-inflated CIs with ordered and unordered factors held constant", {
+  set.seed(123)
+  d <- data.frame(g = sample(c("lo", "mid", "hi"), 400, replace = TRUE), h = factor(sample(c("a", "b"), 400, replace = TRUE)), x = rnorm(400))
+  d$f <- factor(d$g, levels = c("lo", "mid", "hi"))
+  d$o <- factor(d$g, levels = c("lo", "mid", "hi"), ordered = TRUE)
+  d$y <- rpois(400, exp(0.3 + 0.3 * d$x + 0.4 * as.integer(d$f))) * rbinom(400, 1, 0.7)
+  m_f <- glmmTMB::glmmTMB(y ~ x + f + h, ziformula = ~ f + h, family = poisson, data = d)
+  m_o <- glmmTMB::glmmTMB(y ~ x + o + h, ziformula = ~ o + h, family = poisson, data = d)
+  set.seed(1)
+  out_f <- suppressWarnings(predict_response(m_f, "h", type = "zero_inflated", condition = c(f = "mid"), nsim = 5000))
+  set.seed(1)
+  out_o <- suppressWarnings(predict_response(m_o, "h", type = "zero_inflated", condition = c(o = "mid"), nsim = 5000))
+  expect_false(anyNA(out_f$conf.low))
+  expect_false(anyNA(out_o$conf.low))
+  expect_equal(out_o$predicted, out_f$predicted, tolerance = 1e-3)
+  expect_equal(out_o$conf.low, out_f$conf.low, tolerance = 0.02)
+  expect_equal(out_o$conf.high, out_f$conf.high, tolerance = 0.02)
 })

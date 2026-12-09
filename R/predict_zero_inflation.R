@@ -144,6 +144,10 @@
         keep <- NULL
       }
 
+      # factors that are held constant (e.g. via `condition`) have only one
+      # level in the data grid, which breaks `model.matrix()`. Restore all levels.
+      newdata <- .restore_factor_levels(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
+
       # ordered factors must keep their (polynomial) contrasts, else
       # model.matrix() uses treatment contrasts and columns do not match
       # the coefficients of the model
@@ -289,6 +293,24 @@
 
 
 
+
+
+.restore_factor_levels <- function(newdata, model_frame) {
+  for (i in intersect(colnames(newdata), colnames(model_frame))) {
+    # `model.matrix()` converts character vectors into factors
+    if (is.factor(model_frame[[i]]) || is.character(model_frame[[i]])) {
+      model_levels <- levels(as.factor(model_frame[[i]]))
+      if (nlevels(as.factor(newdata[[i]])) < length(model_levels)) {
+        newdata[[i]] <- factor(
+          as.character(newdata[[i]]),
+          levels = model_levels,
+          ordered = is.ordered(model_frame[[i]])
+        )
+      }
+    }
+  }
+  newdata
+}
 
 
 .restore_ordered_factors <- function(newdata, model_frame) {
