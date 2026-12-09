@@ -34,6 +34,17 @@ jobs:
       - name: Install tidy
         run: sudo apt install tidy
 
+      - name: Keep test snapshots in the built package
+        # By default, testthat fails on CI when a snapshot is missing, and
+        # .Rbuildignore often leaves tests/testthat/_snaps out of the build.
+        # This changes only the CI checkout, not the package sent to CRAN.
+        shell: bash
+        run: |
+          if [ -f .Rbuildignore ]; then
+            sed -i.bak '/_snaps/d' .Rbuildignore
+            rm .Rbuildignore.bak
+          fi
+
       - uses: r-lib/actions/check-r-package@v2
         with:
           args: 'c("--as-cran", "--no-codoc", "--no-examples", "--no-tests", "--no-vignettes", "--no-build-vignettes", "--ignore-vignettes", "--no-install")'
