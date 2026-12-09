@@ -319,6 +319,21 @@ ggpredict_helper <- function(model,
   if (verbose && !type %in% c("random", "zero_inflated_random") && !is.null(random_pars) && all(.clean_terms(terms) %in% random_pars)) {
     insight::format_alert("All focal terms are included as random effects in the model. To calculate predictions for random effects, either use `margin = \"empirical\"` or set `type = \"random\"` to get meaningful results.") # nolint
   }
+  # check if *some* focal terms are random effects (grouping variables only),
+  # but `type` is `"fixed"`. In this case, the grouping variable has no effect
+  # on the (population-level) predictions.
+  if (verbose && type == "fixed" && !is.null(random_pars)) {
+    focal <- .clean_terms(terms)
+    fixed_pars <- insight::find_predictors(model, effects = "fixed", flatten = TRUE)
+    ignored <- setdiff(intersect(focal, random_pars), fixed_pars)
+    if (length(ignored) && !all(focal %in% random_pars)) {
+      insight::format_alert(paste0(
+        "The random effects grouping variable(s) ", toString(paste0("`", ignored, "`")),
+        " in `terms` have no effect on population-level predictions (`type = \"fixed\"`). ",
+        "Use `type = \"random\"` to get group-specific predictions."
+      ))
+    }
+  }
   # check if *no* focal term is a random effect, but `type` *is* `"random"`.
   # in this case, user probably wants unit-level predictions
   if (verbose && type %in% c("random", "zero_inflated_random") && !is.null(random_pars) && !any(.clean_terms(terms) %in% random_pars)) {
