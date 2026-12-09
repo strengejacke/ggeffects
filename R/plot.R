@@ -91,11 +91,11 @@
 #'   `show_palettes()` to show all available palettes. Use `NULL` to return
 #'   a list with names and color-codes of all avaibale palettes.
 #' @param n Number of color-codes from the palette that should be returned.
-#' @param ... Further arguments passed down to `ggplot::scale_y*()`, to
-#'    control the appearance of the y-axis.
 #' @param sort Order categorical x-axis levels by their median predicted value
 #'   across the groups and facets in the plot. Choose `"ascending"` or
 #'   `"descending"`. The default, `"none"`, keeps the existing level order.
+#' @param ... Further arguments passed down to `ggplot::scale_y*()`, to
+#'    control the appearance of the y-axis.
 #'
 #' @inheritParams get_title
 #'
@@ -185,8 +185,8 @@ plot.ggeffects <- function(x,
                            one_plot = TRUE,
                            n_rows = NULL,
                            verbose = TRUE,
-                           ...,
-                           sort = c("none", "ascending", "descending")) {
+                           sort = c("none", "ascending", "descending"),
+                           ...) {
   insight::check_if_installed("ggplot2", reason = "to produce plots of adjusted predictions")
   sort <- match.arg(sort)
 

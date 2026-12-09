@@ -39,8 +39,8 @@
   one_plot = TRUE,
   n_rows = NULL,
   verbose = TRUE,
-  ...,
-  sort = c("none", "ascending", "descending")
+  sort = c("none", "ascending", "descending"),
+  ...
 )
 
 theme_ggeffects(base_size = 11, base_family = "")
@@ -164,12 +164,12 @@ multiiple rows, to avoid that plots are too small.}
 
 \item{verbose}{Logical, toggle warnings and messages.}
 
-\item{...}{Further arguments passed down to \verb{ggplot::scale_y*()}, to
-control the appearance of the y-axis.}
-
 \item{sort}{Order categorical x-axis levels by their median predicted value
 across the groups and facets in the plot. Choose \code{"ascending"} or
 \code{"descending"}. The default, \code{"none"}, keeps the existing level order.}
+
+\item{...}{Further arguments passed down to \verb{ggplot::scale_y*()}, to
+control the appearance of the y-axis.}
 
 \item{base_size}{Base font size.}
 
