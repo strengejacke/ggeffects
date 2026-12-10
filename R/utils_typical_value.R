@@ -97,8 +97,8 @@
   tab <- tabulate(match(x, uniqv))
   idx <- which.max(tab)
   modus <- uniqv[idx]
-  # check if it's numeric
-  if (is.numeric(modus)) {
+  # check if it's numeric or a date/time (keep class, else predict() fails)
+  if (is.numeric(modus) || inherits(modus, c("Date", "POSIXt", "difftime"))) {
     modus
   } else {
     as.character(modus)
