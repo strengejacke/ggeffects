@@ -153,10 +153,10 @@
       # the coefficients of the model
       newdata <- .restore_ordered_factors(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
 
-      x.cond <- stats::model.matrix(condformula, newdata)
+      x.cond <- .zi_model_matrix(condformula, newdata, model$modelInfo$terms$cond$fixed)
       beta.cond <- lme4::fixef(model)$cond
 
-      x.zi <- stats::model.matrix(ziformula, newdata)
+      x.zi <- .zi_model_matrix(ziformula, newdata, model$modelInfo$terms$zi$fixed)
       beta.zi <- lme4::fixef(model)$zi
 
       cond.varcov <- insight::get_varcov(model, component = "conditional")
@@ -177,6 +177,26 @@
     error = function(x) x,
     warning = function(x) x
   )
+}
+
+
+# Model matrix for `newdata`. Terms of the fitted model store the data-derived
+# parts of terms like `ns()`, `bs()`, `poly()` or `scale()` (`predvars`).
+# Without them, `model.matrix()` recomputes knots or bases from `newdata`, which
+# fails or gives wrong columns, e.g. when a spline term is held constant.
+.zi_model_matrix <- function(formula, newdata, model_terms = NULL) {
+  if (inherits(model_terms, "terms") && !is.null(attr(model_terms, "predvars"))) {
+    model_terms <- stats::delete.response(model_terms)
+    # `bs()` warns for values beyond the boundary knots of the fitted model,
+    # which `predict()` already reports for the same data grid
+    mf <- suppressWarnings(stats::model.frame(model_terms, newdata, na.action = stats::na.pass))
+    mm <- stats::model.matrix(model_terms, mf)
+    if (anyNA(mm)) {
+      insight::format_error("The model matrix for the data grid contains missing values.")
+    }
+    return(mm)
+  }
+  stats::model.matrix(formula, newdata)
 }
 
 
