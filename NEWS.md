@@ -49,6 +49,10 @@
   errors on the response scale, which were then treated as link-scale
   standard errors (#681).
 
+* Plots with `show_data = TRUE` show raw data for grouped-binomial models with
+  a `cbind(successes, failures)` response. The raw data are the observed
+  proportions. Before, no raw data were returned for such models (#632).
+
 * Fixed issue with wrong calculation of degrees of freedom when pooling predictions.
 
 * Preserve prediction rows when checking labels for plots and summaries.
