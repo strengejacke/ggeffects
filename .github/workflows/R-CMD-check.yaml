@@ -126,6 +126,17 @@ jobs:
           install.packages(c("MatrixModels", "glmmTMB"), type = "source")
         shell: Rscript {0}
 
+      - name: Keep test snapshots in the built package
+        # By default, testthat fails on CI when a snapshot is missing, and
+        # .Rbuildignore often leaves tests/testthat/_snaps out of the build.
+        # This changes only the CI checkout, not the package sent to CRAN.
+        shell: bash
+        run: |
+          if [ -f .Rbuildignore ]; then
+            sed -i.bak '/_snaps/d' .Rbuildignore
+            rm .Rbuildignore.bak
+          fi
+
       # Don't error on "note" because if any of the suggested packages are not available
       # for a given R version, this generates a NOTE causing unnecessary build failure
       - uses: r-lib/actions/check-r-package@v2
