@@ -11,8 +11,10 @@
 
 * `ggpredict(type = "zero_inflated")` for *glmmTMB* models dropped the confidence
   intervals when a spline term like `ns()` or `bs()` was held constant. The
-  simulation now builds the model matrix with the knots stored in the model
-  (#240).
+  simulation now builds the model matrix from the terms stored in the model, so
+  `ns()`, `bs()`, `poly()` and `scale()` terms use the knots, bases and
+  centering of the fitted model. Confidence intervals for models with such
+  terms change (#240).
 
 * `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
   no longer fails with "logical subscript too long" when testing categorical

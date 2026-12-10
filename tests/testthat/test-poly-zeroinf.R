@@ -116,4 +116,19 @@ test_that("ggpredict, glmmTMB, zero-inflated CI with spline term held constant",
   expect_true(all(c("conf.low", "conf.high") %in% colnames(as.data.frame(out))))
   expect_false(anyNA(out$conf.low))
   expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
+
+  # values beyond the boundary knots of a `bs()` term (0 and 100 are outside
+  # the data range) keep their confidence intervals
+  m <- suppressWarnings(glmmTMB::glmmTMB(
+    y ~ splines::bs(x1, df = 4) + x2,
+    ziformula = ~1,
+    data = d,
+    family = poisson
+  ))
+  out <- suppressWarnings(suppressMessages(
+    ggpredict(m, "x1 [0, 50, 100]", type = "zero_inflated")
+  ))
+  expect_true(all(c("conf.low", "conf.high") %in% colnames(as.data.frame(out))))
+  expect_false(anyNA(out$conf.low))
+  expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
 })

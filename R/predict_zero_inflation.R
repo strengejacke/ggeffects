@@ -181,14 +181,20 @@
 
 
 # Model matrix for `newdata`. Terms of the fitted model store the data-derived
-# parts of basis functions like `ns()` or `bs()` (`predvars`). Without them,
-# `model.matrix()` recomputes knots from `newdata`, which fails or gives wrong
-# columns when a spline term is held constant.
+# parts of terms like `ns()`, `bs()`, `poly()` or `scale()` (`predvars`).
+# Without them, `model.matrix()` recomputes knots or bases from `newdata`, which
+# fails or gives wrong columns, e.g. when a spline term is held constant.
 .zi_model_matrix <- function(formula, newdata, model_terms = NULL) {
   if (inherits(model_terms, "terms") && !is.null(attr(model_terms, "predvars"))) {
     model_terms <- stats::delete.response(model_terms)
-    mf <- stats::model.frame(model_terms, newdata, na.action = stats::na.pass)
-    return(stats::model.matrix(model_terms, mf))
+    # `bs()` warns for values beyond the boundary knots of the fitted model,
+    # which `predict()` already reports for the same data grid
+    mf <- suppressWarnings(stats::model.frame(model_terms, newdata, na.action = stats::na.pass))
+    mm <- stats::model.matrix(model_terms, mf)
+    if (anyNA(mm)) {
+      insight::format_error("The model matrix for the data grid contains missing values.")
+    }
+    return(mm)
   }
   stats::model.matrix(formula, newdata)
 }
