@@ -9,6 +9,10 @@
 
 ## Bug fixes
 
+* `ggemmeans()` for *glmmTMB* models failed with "'mode' and 'rescale' are only
+  available for ordinal fits" with *glmmTMB* 1.1.15 or later, because `mode`
+  was passed to `emmeans::emmeans()`. It is now omitted for non-ordinal models.
+
 * `bias_correction = TRUE` no longer changes the predictions of models without
   random effects (including `gee` models), where the back-transformed link-scale
   prediction is already the mean. A message says that the correction applies to
