@@ -8,6 +8,11 @@
 #'   from this package.
 #' @param show_ci Logical, if `TRUE`, confidence bands (for continuous variables
 #'   at x-axis) resp. error bars (for factors at x-axis) are plotted.
+#' @param show_line Logical, if `TRUE` (default), the predicted values are
+#'   plotted as line (continuous variable at x-axis) resp. as points and, if
+#'   `connect_lines = TRUE`, connecting lines (factor at x-axis). Set
+#'   `show_line = FALSE` to hide them, e.g. to show only the confidence
+#'   intervals (`show_ci = TRUE`) or the raw data (`show_data = TRUE`).
 #' @param ci_style Character vector, indicating the style of the confidence
 #'   bands. May be either `"ribbon"`, `"errorbar"`, `"dash"` or `"dot"`, to plot
 #'   a ribbon, error bars, or dashed or dotted lines as confidence bands.
@@ -189,6 +194,7 @@ plot.ggeffects <- function(x,
                            n_rows = NULL,
                            verbose = TRUE,
                            sort = c("none", "ascending", "descending"),
+                           show_line = TRUE,
                            ...) {
   insight::check_if_installed("ggplot2", reason = "to produce plots of adjusted predictions")
   sort <- match.arg(sort)
@@ -400,6 +406,7 @@ plot.ggeffects <- function(x,
     y.limits = y.limits,
     use_theme = use_theme,
     latent_thresholds = latent_thresholds,
+    show_line = show_line,
     verbose = verbose
   )
 
@@ -461,7 +468,7 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
                        show_data, label.data, residuals, residuals.line, show_title,
                        show_x_title, show_y_title, show_legend, log_y, y.breaks,
                        y.limits, use_theme, n_rows = NULL, latent_thresholds,
-                       verbose = TRUE, sort_x = "none", ...) {
+                       verbose = TRUE, sort_x = "none", show_line = TRUE, ...) {
   # for plotting, we need to convert groups/facets into factors
   if (.obj_has_name(x, "group") && is.character(x$group)) {
     x$group <- factor(x$group, levels = unique(x$group))
@@ -617,11 +624,13 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
   }
   # add layer
   plot_geom$stat <- "identity"
-  p <- p + do.call(ggplot2::layer, plot_geom)
+  if (show_line) {
+    p <- p + do.call(ggplot2::layer, plot_geom)
+  }
 
 
   # connect dots with lines...
-  if (x_is_factor && connect_lines) {
+  if (show_line && x_is_factor && connect_lines) {
     plot_geom <- list(
       geom = "line",
       stat = "identity",
@@ -941,6 +950,7 @@ plot.ggalleffects <- function(x,
                               grid,
                               one_plot = TRUE,
                               verbose = TRUE,
+                              show_line = TRUE,
                               ...) {
 
   if (!missing(grid)) facets <- grid
@@ -975,6 +985,7 @@ plot.ggalleffects <- function(x,
     line_size = line_size,
     connect_lines = connect_lines,
     one_plot = one_plot,
+    show_line = show_line,
     verbose = verbose
   )
   my_args <- c(my_args, list(...))

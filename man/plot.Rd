@@ -40,6 +40,7 @@
   n_rows = NULL,
   verbose = TRUE,
   sort = c("none", "ascending", "descending"),
+  show_line = TRUE,
   ...
 )
 
@@ -170,6 +171,12 @@ multiiple rows, to avoid that plots are too small.}
 \item{sort}{Order categorical x-axis levels by their median predicted value
 across the groups and facets in the plot. Choose \code{"ascending"} or
 \code{"descending"}. The default, \code{"none"}, keeps the existing level order.}
+
+\item{show_line}{Logical, if \code{TRUE} (default), the predicted values are
+plotted as line (continuous variable at x-axis) resp. as points and, if
+\code{connect_lines = TRUE}, connecting lines (factor at x-axis). Set
+\code{show_line = FALSE} to hide them, e.g. to show only the confidence
+intervals (\code{show_ci = TRUE}) or the raw data (\code{show_data = TRUE}).}
 
 \item{...}{Further arguments passed down to \verb{ggplot::scale_y*()}, to
 control the appearance of the y-axis.}

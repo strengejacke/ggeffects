@@ -2,6 +2,8 @@
 
 ## New features
 
+* `plot()` gains a `show_line` argument. Use `show_line = FALSE` to hide the predicted line (or points for factors on the x-axis), e.g. to show only confidence intervals or raw data (#629).
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
