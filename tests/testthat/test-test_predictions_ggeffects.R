@@ -331,3 +331,21 @@ withr::with_environment(
     )
   })
 )
+
+test_that("test_predictions, engine ggeffects, transformed response", {
+  skip_if_not_installed("emmeans")
+  # https://github.com/strengejacke/ggeffects/issues/594
+  dat <- mtcars
+  dat$am_cat <- as.factor(dat$am)
+  m1 <- lm(log(disp) ~ am_cat, data = dat)
+  m2 <- lm(sqrt(disp + 1) ~ am_cat, data = dat)
+  for (m in list(m1, m2)) {
+    out <- test_predictions(ggpredict(m, "am_cat", verbose = FALSE), engine = "ggeffects")
+    ref <- as.data.frame(stats::confint(
+      emmeans::contrast(emmeans::emmeans(m, "am_cat", regrid = "response"), "pairwise")
+    ))
+    expect_equal(out$Contrast, ref$estimate, tolerance = 1e-4, ignore_attr = TRUE)
+    expect_equal(out$conf.low, ref$lower.CL, tolerance = 1e-4, ignore_attr = TRUE)
+    expect_equal(out$conf.high, ref$upper.CL, tolerance = 1e-4, ignore_attr = TRUE)
+  }
+})
