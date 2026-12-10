@@ -60,6 +60,25 @@ test_that("fixest", {
     ignore_attr = TRUE,
     tolerance = 1e-4
   )
+  # ggeffects uses the variance-covariance matrix reported by the model. This
+  # matrix depends on the default of the installed fixest version: fixest >=
+  # 0.13.0 uses IID standard errors, older versions cluster by the first fixed
+  # effect (#670)
+  expect_equal(
+    pr$std.error,
+    abs(pr$x) * sqrt(diag(vcov(m2)))[["Petal.Length"]],
+    ignore_attr = TRUE,
+    tolerance = 1e-4
+  )
+
+  # clustered standard errors by the first fixed effect, set explicitly because
+  # the default differs between fixest versions
+  m2_cluster <- fixest::feols(
+    Sepal.Width ~ Petal.Length | Species | Sepal.Length ~ Petal.Width,
+    data = iris,
+    vcov = "cluster"
+  )
+  pr <- ggpredict(m2_cluster, "Petal.Length", verbose = FALSE)
   expect_equal(
     pr$conf.low,
     c(
