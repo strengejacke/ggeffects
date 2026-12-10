@@ -9,6 +9,12 @@
 
 ## Bug fixes
 
+* `predict_response()`, `ggpredict()` and `ggemmeans()` now stop with an
+  informative error when `newdata` is passed and `margin` is not
+  `"empirical"`. Before, `newdata` caused the error "formal argument
+  \"newdata\" matched by multiple actual arguments" or was silently ignored
+  (#644).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
