@@ -95,18 +95,20 @@ test_that("ggpredict bias-corrects glmer estimates and interval endpoints once",
 })
 
 test_that("ggpredict, bias_correction uses the random-effect variance", {
+  # The distribution-specific residual variance (the former default) gives
+  # a relative error of about 7% here, the random-effect variance about 2%.
   set.seed(42)
-  var_re <- 0.5
-  g <- factor(rep(1:100, each = 20))
-  f <- factor(rep(c("A", "B"), 1000))
-  eta <- 0.3 + 0.4 * (f == "B") + rnorm(100, 0, sqrt(var_re))[g]
-  d <- data.frame(y = rpois(2000, exp(eta)), f = f, g = g)
+  var_re <- 0.25
+  g <- factor(rep(1:200, each = 20))
+  f <- factor(rep(c("A", "B"), 2000))
+  eta <- 0.3 + 0.4 * (f == "B") + rnorm(200, 0, sqrt(var_re))[g]
+  d <- data.frame(y = rpois(4000, exp(eta)), f = f, g = g)
   m <- suppressMessages(suppressWarnings(
     lme4::glmer(y ~ f + (1 | g), family = poisson(), data = d)
   ))
   truth <- exp(0.3 + c(0, 0.4) + var_re / 2)
   out <- predict_response(m, "f", bias_correction = TRUE, verbose = FALSE)
-  expect_equal(out$predicted, truth, tolerance = 0.05)
+  expect_equal(out$predicted, truth, tolerance = 0.04)
 })
 
 skip_if_not_installed("glmmTMB")

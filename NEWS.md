@@ -13,8 +13,8 @@
   total variance of the random effects (including observation-level random
   effects), as recommended by *emmeans* for population-averaged means, instead of
   the distribution-specific residual variance. In a simulated Poisson GLMM
-  (random-intercept variance 0.25), the bias of the means relative to the
-  population-averaged mean changes from +24% to +2% (without correction: -10%).
+  (random-intercept variance 0.25, 20 simulations), the mean relative bias of
+  the predictions changes from +14% to -0.5% (without correction: -12%).
   Use `sigma` to set another value.
 
 * `ggemmeans()` for *glmmTMB* models failed with "'mode' and 'rescale' are only
