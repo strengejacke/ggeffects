@@ -2,6 +2,12 @@ skip_on_cran()
 skip_on_os(c("mac", "solaris"))
 skip_if_not_installed("MCMCglmm")
 
+# see https://github.com/georgheinze/logistf/pull/54
+skip_if(
+  "as.character.formula" %in% methods(as.character),
+  "Package `logistf` is loaded and breaks `MCMCglmm::MCMCglmm()`"
+)
+
 test_that("ggpredict", {
   set.seed(123)
   data(PlodiaPO, package = "MCMCglmm")
