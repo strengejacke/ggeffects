@@ -85,11 +85,29 @@ test_that("ggpredict, lme with character predictor", {
 
 test_that("ggpredict, lme, random effect as focal term with nested random effects", {
   # https://github.com/strengejacke/sjPlot/issues/899
-  mydata <- structure(list(id = c("F530", "F530", "F530", "F530", "F530", "M391", "M391", "M391", "M391", "M391", "M391", "M391"),testforid = structure(c(1L, 1L, 1L, 1L, 1L, 2L, 2L, 2L, 2L, 2L, 2L, 2L), levels = c("1", "2"), class = c("ordered", "factor")), time = c(12.043, 60.308, 156.439, 900.427, 1844.542, 42.095, 61.028, 130.627, 194.893, 238.893, 905.282, 1859.534), a = c(35.5786398928957, 35.4973671656257, 36.7414694383557, 37.4316029157078, 36.0805603474457, 38.892219234833, 37.081136308003, 37.339272893363, 36.744902161663, 36.741897283613, 38.158072893363, 38.946697283613), b = c(0.0079975108148372, 0.0151689857479705, 0.0275942757878888, 0.0125676102827941, 0.0352227834243443, 0.0195902976534779, 0.0118588484445401, 0.0069799148425349, 0.00723445099500534, 0.00787758751826021, 0.0162518412492866, 0.0127526068249484), c = c(1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0)), row.names = 1:12, class = "data.frame")
+  mydata <- data.frame(
+    id = rep(c("F530", "M391"), c(5, 7)),
+    testforid = factor(rep(c("1", "2"), c(5, 7)), ordered = TRUE),
+    a = c(
+      35.5786398928957, 35.4973671656257, 36.7414694383557, 37.4316029157078,
+      36.0805603474457, 38.892219234833, 37.081136308003, 37.339272893363,
+      36.744902161663, 36.741897283613, 38.158072893363, 38.946697283613
+    ),
+    b = c(
+      0.0079975108148372, 0.0151689857479705, 0.0275942757878888,
+      0.0125676102827941, 0.0352227834243443, 0.0195902976534779,
+      0.0118588484445401, 0.0069799148425349, 0.00723445099500534,
+      0.00787758751826021, 0.0162518412492866, 0.0127526068249484
+    ),
+    c = c(1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0),
+    stringsAsFactors = FALSE
+  )
+  # the reprex also has `correlation = corExp()`. It is left out, because
+  # `id` is then also found as grouping variable of the correlation, and the
+  # test would pass even if random effects given as named list were not found
   m <- nlme::lme(
     a ~ b + c,
     random = list(id = ~1, testforid = ~1),
-    correlation = nlme::corExp(metric = "maximum", nugget = TRUE),
     method = "ML",
     data = mydata
   )
