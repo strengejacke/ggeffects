@@ -312,8 +312,11 @@ predictions ignores the effect of the variation around the population mean,
 so the result on the original data scale is biased due to \emph{Jensen's
 inequality}. That means, when \code{type = "fixed"} (the default) and population
 level predictions are returned, it is recommended to set \code{bias_correction = TRUE}.
-For the Taylor adjustment, \code{\link[insight:get_variance_residual]{insight::get_variance_residual()}} supplies the
-default variance. Use \code{sigma} to supply a standard deviation. Note that
+For the Taylor adjustment, the default variance is the total variance of the
+random effects, including observation-level random effects (see
+\code{\link[insight:get_variance]{insight::get_variance()}}). This follows the recommendation for
+population-averaged means in the \strong{emmeans} vignette "transformations".
+Use \code{sigma} to supply a standard deviation. Note that
 \code{bias_correction} currently only applies to mixed models, where there are
 additive random components involved and where that bias-adjustment can be
 appropriate. If \code{ggemmeans()} is called, bias-correction can also be applied

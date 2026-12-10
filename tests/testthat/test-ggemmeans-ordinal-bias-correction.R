@@ -40,7 +40,7 @@ test_that("ggemmeans applies bias_correction for clmm models", {
   expect_equal(out_gge$conf.high, out_emm$asymp.UCL, tolerance = 1e-4)
   expect_gt(max(abs(out_gge$predicted - out_unadj$predicted)), 0.03)
 
-  # With default sigma derived from residual variance
+  # With default sigma derived from the random-effect variance
   out_gge_default <- ggemmeans(
     fit,
     terms = "temp",
@@ -52,7 +52,7 @@ test_that("ggemmeans applies bias_correction for clmm models", {
     specs = c("rating", "temp"),
     mode = "prob",
     bias.adjust = TRUE,
-    sigma = sqrt(insight::get_variance_residual(fit))
+    sigma = sqrt(ggeffects:::.get_bias_variance(fit))
   ))
   out_gge_default <- out_gge_default[order(out_gge_default$response.level, out_gge_default$x), ]
   out_emm_default <- out_emm_default[order(out_emm_default$rating, out_emm_default$temp), ]

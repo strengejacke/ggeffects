@@ -329,6 +329,10 @@
     bias.adjust = bias_correction,
     weights = weights
   )
+  # glmmTMB (>= 1.1.15) rejects `mode` unless the family is ordinal
+  if (inherits(model, "glmmTMB")) {
+    emmeans_args$mode <- NULL
+  }
   # add vcov-information if available
   if (!is.null(vcov_info)) {
     emmeans_args <- insight::compact_list(
