@@ -2,7 +2,8 @@
                                          prediction_data,
                                          original_model_frame,
                                          cleaned_terms,
-                                         averaged_predictions = FALSE) {
+                                         averaged_predictions = FALSE,
+                                         value_names = NULL) {
   # check for correct terms specification
   if (!all(cleaned_terms %in% colnames(prediction_data))) {
     insight::format_error("At least one focal term specified in `terms` is no valid model term.")
@@ -29,6 +30,10 @@
 
   # name and sort columns, depending on groups, facet and panel
   result <- .prepare_columns(result, cleaned_terms)
+
+  # use names of named values (e.g. `c(low = 3, high = 4)`) as labels of the
+  # grouping variables
+  result <- .value_names_to_labels(result, value_names, cleaned_terms)
 
   # grouping variable may not be labelled
   # do this here, so we convert to labelled factor later
@@ -79,6 +84,42 @@
 }
 
 
+# convert numeric grouping variables to factors, using the names of the values
+# as labels. `value_names` is a named list, with the focal terms as names and
+# the named values as elements.
+.value_names_to_labels <- function(result, value_names, cleaned_terms) {
+  if (is.null(value_names)) {
+    return(result)
+  }
+  # columns that can be used for grouping: second to fifth focal term
+  columns <- c("group", "facet", "panel", "grid")
+  for (i in seq_along(columns)) {
+    column <- columns[i]
+    values <- value_names[[cleaned_terms[i + 1]]]
+    if (!column %in% colnames(result) || !is.numeric(result[[column]]) || !is.numeric(values)) {
+      next
+    }
+    # match values, allow for small numerical differences
+    position <- match(result[[column]], values)
+    if (anyNA(position)) {
+      position <- match(round(result[[column]], 8), round(values, 8))
+    }
+    value_labels <- names(values)
+    # use value as label if no name is available
+    no_name <- !nzchar(value_labels)
+    value_labels[no_name] <- as.character(values[no_name])
+    if (anyNA(position) || anyDuplicated(value_labels)) {
+      next
+    }
+    result[[column]] <- factor(
+      value_labels[position],
+      levels = intersect(value_labels[order(values)], value_labels[position])
+    )
+  }
+  result
+}
+
+
 # name and sort columns, depending on groups, facet and panel
 .prepare_columns <- function(result, cleaned_terms) {
   columns <- c("x", "predicted", "std.error", "conf.low", "conf.high", "response.level", "group", "facet", "panel", "grid")
@@ -100,4 +141,19 @@
 
   # sort columns
   result[, columns[columns %in% colnames(result)]]
+}
+
+
+# restores the numeric values of a grouping variable that was converted to a
+# factor by `.value_names_to_labels()`. `x` is the vector of labels, `object`
+# the `ggeffects` object and `position` the position of the focal term, i.e. 2
+# for the grouping variable. Other vectors are returned unchanged.
+.restore_named_values <- function(x, object, position) {
+  at_list <- attr(object, "at.list", exact = TRUE)
+  values <- at_list[[attr(object, "terms", exact = TRUE)[position]]]
+  has_names <- is.numeric(values) && !is.null(names(values))
+  if (is.factor(x) && has_names && all(as.character(x) %in% names(values))) {
+    x <- unname(values[as.character(x)])
+  }
+  x
 }

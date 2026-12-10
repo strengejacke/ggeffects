@@ -2,6 +2,13 @@
 
 ## New features
 
+* `ggpredict()` uses the names of named values as labels for the grouping
+  variables (`group`, `facet`, `panel`, `grid`). This applies to named vectors,
+  functions that return named vectors (e.g. `terms = "x2 [f]"` with
+  `f <- function(x) c(low = 1, high = 2)`) and named vectors in a list passed
+  to `terms`. Plots show the names in the legend. Unnamed values are not
+  affected (#229).
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting

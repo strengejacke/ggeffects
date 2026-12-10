@@ -127,9 +127,26 @@
   # check if levels were numeric or not...
   suppressWarnings(
     if (!anyNA(unlist(lapply(at_levels, as.numeric))) && !any(unlist(lapply(at_levels, .is_pseudo_numeric)))) {
-      at_levels <- lapply(at_levels, as.numeric)
+      # as.numeric() drops the names of named values (#229)
+      at_levels <- lapply(at_levels, function(i) {
+        stats::setNames(as.numeric(i), names(i))
+      })
     }
   )
 
   stats::setNames(at_levels, at_terms)
+}
+
+
+# values of focal terms can be named, e.g. when they are returned by a function
+# or taken from a named vector, like `c(low = 3, high = 4)`. This returns only
+# those elements of the list returned by `.get_representative_values()` that
+# have (non-empty) names. The names are used as labels for grouping variables.
+.get_value_names <- function(focal_values) {
+  has_names <- vapply(
+    focal_values,
+    function(i) !is.null(names(i)) && any(nzchar(names(i))),
+    logical(1)
+  )
+  focal_values[has_names]
 }
