@@ -14,23 +14,31 @@ get_predictions.mlogit <- function(model,
                                    model_info = NULL,
                                    verbose = TRUE,
                                    ...) {
-  # bind IDX to new data
+  # mlogit predicts one choice situation per set of rows, with one row per
+  # alternative. Each row of the data grid becomes one choice situation, in
+  # which all alternatives get the covariate values of that grid row.
   dat <- insight::get_data(model, source = "frame", verbose = FALSE)
-  data_grid <- do.call(rbind, lapply(seq_along(levels(dat$idx$id2)), function(i) {
-    data_grid$idx <- sprintf("%g:%s", i, levels(dat$idx$id2)[i])
-    data_grid
-  }))
+  # second index column holds the alternatives (e.g. "id2" or "alt")
+  alternatives <- levels(as.factor(dat$idx[[2]]))
+  n_grid <- nrow(data_grid)
+  n_alt <- length(alternatives)
 
-  prdat <- stats::predict(
-    model,
-    newdata = data_grid,
-    ...
+  long_grid <- data_grid[rep(seq_len(n_grid), each = n_alt), , drop = FALSE]
+  long_grid$idx <- sprintf(
+    "%g:%s",
+    rep(seq_len(n_grid), each = n_alt),
+    rep(alternatives, times = n_grid)
   )
 
-  # stack columns
-  prdat <- utils::stack(as.data.frame(prdat))
-  colnames(prdat) <- c("predicted", "response.level")
-  cbind(data_grid, prdat)
+  # matrix, one row per choice situation (grid row), one column per alternative
+  prdat <- stats::predict(model, newdata = long_grid, ...)
+  prdat <- as.data.frame(prdat)
+
+  # stack columns, so each grid row is repeated for each alternative
+  out <- data_grid[rep(seq_len(n_grid), times = ncol(prdat)), , drop = FALSE]
+  out$predicted <- unlist(prdat, use.names = FALSE)
+  out$response.level <- rep(colnames(prdat), each = n_grid)
+  out
 }
 
 

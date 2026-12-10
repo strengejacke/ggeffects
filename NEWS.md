@@ -9,6 +9,8 @@
 
 ## Bug fixes
 
+* `predict_response()` (and `ggpredict()`) for *mlogit* models now works with more than two alternatives, and returns one predicted probability per alternative. Before, it failed with "arguments imply differing number of rows" for data in `dfidx` format whose index columns are not named `id2` (#655). The covariate values of a row of the data grid apply to all alternatives, so covariates that vary by alternative cancel out of the probabilities. Confidence intervals are not available.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
