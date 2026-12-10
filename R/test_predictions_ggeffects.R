@@ -27,6 +27,7 @@
   dof <- attributes(object)$df
   condition <- attributes(object)$condition
   back_transform <- isTRUE(attributes(object)$back_transform)
+  untransformed_predictions <- attributes(object)$untransformed_predictions
   is_latent <- isTRUE(attr(object, "latent", exact = TRUE)) ||
     !is.null(attributes(object)$latent_thresholds)
 
@@ -130,6 +131,7 @@
       predictions$std.error <- .se_back_transformed(
         object,
         predictions$predicted,
+        untransformed_predictions,
         predictions$std.error
       )
     }
@@ -427,24 +429,30 @@
 }
 
 
-# delta method: standard errors of predictions that were back-transformed
-# from the transformed response scale, using the derivative of the inverse
-# transformation at the predicted values
-.se_back_transformed <- function(model, predicted, std_error) {
-  trans <- .safe(insight::get_transformation(model, verbose = FALSE))
-  no_transformation <- is.null(trans) ||
-    is.null(trans$transformation) ||
-    is.null(trans$inverse) ||
-    identical(insight::find_transformation(model), "identity")
-  if (no_transformation) {
+# delta method: standard errors of back-transformed predictions are the
+# standard errors on the transformed scale, multiplied by the derivative of
+# the back-transformation (as done by `.back_transform_response()`) at the
+# untransformed predictions
+.se_back_transformed <- function(model, predicted, untransformed, std_error) {
+  if (is.null(std_error) || is.null(untransformed) || length(untransformed) != length(predicted)) {
     return(std_error)
   }
-  link_scale <- .safe(trans$transformation(predicted))
-  if (is.null(link_scale) || anyNA(link_scale)) {
+  back_transform <- function(x) {
+    .back_transform_response(
+      model,
+      data.frame(predicted = x),
+      back_transform = TRUE,
+      verbose = FALSE
+    )$predicted
+  }
+  # skip if predictions were not back-transformed, or if they do not match
+  # the stored untransformed predictions
+  not_transformed <- isTRUE(all.equal(untransformed, predicted))
+  if (not_transformed || !isTRUE(all.equal(back_transform(untransformed), predicted))) {
     return(std_error)
   }
-  h <- 1e-6 * pmax(1, abs(link_scale))
-  derivative <- (trans$inverse(link_scale + h) - trans$inverse(link_scale - h)) / (2 * h)
+  h <- 1e-6 * pmax(1, abs(untransformed))
+  derivative <- (back_transform(untransformed + h) - back_transform(untransformed - h)) / (2 * h)
   if (anyNA(derivative)) {
     return(std_error)
   }
