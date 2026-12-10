@@ -867,3 +867,45 @@ test_that("zero-inflated CIs with ordered and unordered factors held constant", 
   expect_equal(out_o$conf.low, out_f$conf.low, tolerance = 0.02)
   expect_equal(out_o$conf.high, out_f$conf.high, tolerance = 0.02)
 })
+
+test_that("zero_inflated predictions for truncated families use the truncated mean, #319", {
+  set.seed(319)
+  n <- 3000
+  d <- data.frame(x = rnorm(n))
+  mu <- exp(0.3 + 0.4 * d$x)
+  y <- stats::rpois(n, mu)
+  while (any(y == 0)) {
+    i <- y == 0
+    y[i] <- stats::rpois(sum(i), mu[i])
+  }
+  d$y <- y * stats::rbinom(n, 1, 1 - stats::plogis(-0.5 + 0.8 * d$x))
+  nd <- data.frame(x = c(-1, 0, 1))
+  m_zi <- glmmTMB::glmmTMB(
+    y ~ x,
+    ziformula = ~x,
+    data = d,
+    family = glmmTMB::truncated_poisson()
+  )
+  m <- glmmTMB::glmmTMB(
+    y ~ x,
+    data = d[d$y > 0, ],
+    family = glmmTMB::truncated_poisson()
+  )
+  for (model in list(m_zi, m)) {
+    ref <- stats::predict(model, newdata = nd, type = "response", se.fit = TRUE)
+    out <- predict_response(model, "x [-1, 0, 1]", type = "zero_inflated")
+    expect_equal(out$predicted, unname(ref$fit), tolerance = 1e-4, ignore_attr = TRUE)
+    expect_equal(
+      out$conf.low,
+      unname(ref$fit - stats::qnorm(0.975) * ref$se.fit),
+      tolerance = 1e-3,
+      ignore_attr = TRUE
+    )
+    expect_equal(
+      out$conf.high,
+      unname(ref$fit + stats::qnorm(0.975) * ref$se.fit),
+      tolerance = 1e-3,
+      ignore_attr = TRUE
+    )
+  }
+})

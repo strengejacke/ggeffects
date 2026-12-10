@@ -82,8 +82,24 @@ get_predictions.glmmTMB <- function(model,
     # remove arguments not supported by `predict()`
     pr_args$sigma <- NULL
 
+    # truncated families: `predict(type = "response")` returns the mean of the
+    # truncated distribution (times the probability of no structural zero). The
+    # simulations below use the inverse link, which gives the untruncated mean,
+    # so we use the standard errors from `predict()` for these models.
+    is_truncated <- isTRUE(model_info$is_hurdle) && !isTRUE(bias_correction)
+    if (is_truncated && se) {
+      pr_args$se.fit <- TRUE
+    }
+
     # call predict with argument list
-    prdat <- as.vector(do.call(stats::predict, pr_args))
+    prdat <- do.call(stats::predict, pr_args)
+    if (is_truncated && se) {
+      prdat_se <- as.vector(prdat$se.fit)
+      prdat <- as.vector(prdat$fit)
+    } else {
+      prdat_se <- NULL
+      prdat <- as.vector(prdat)
+    }
 
     # link function, for later use
     lf <- insight::link_function(model)
@@ -95,7 +111,29 @@ get_predictions.glmmTMB <- function(model,
       prdat <- link_inverse(lf(prdat))
     }
 
-    if (se) {
+    # if we want to condition on random effects, we need to add residual
+    # variance to the confidence intervals
+    add_residual_variance <- function(predicted_data) {
+      if (identical(interval, "prediction")) {
+        revar <- .get_residual_variance(model)
+        # get link-function and back-transform fitted values
+        # to original scale, so we compute proper CI
+        if (!is.null(revar)) {
+          predicted_data$conf.low <- exp(lf(predicted_data$conf.low) - tcrit * sqrt(revar))
+          predicted_data$conf.high <- exp(lf(predicted_data$conf.high) + tcrit * sqrt(revar))
+          predicted_data$std.error <- sqrt(predicted_data$std.error^2 + revar)
+        }
+      }
+      predicted_data
+    }
+
+    if (!is.null(prdat_se)) {
+      predicted_data$predicted <- prdat
+      predicted_data$std.error <- prdat_se
+      predicted_data$conf.low <- prdat - tcrit * prdat_se
+      predicted_data$conf.high <- prdat + tcrit * prdat_se
+      predicted_data <- add_residual_variance(predicted_data)
+    } else if (se) {
       model_frame <- insight::get_data(model, source = "frame", verbose = FALSE)
 
       # we need a data grid with combination from *all* levels for
@@ -152,18 +190,7 @@ get_predictions.glmmTMB <- function(model,
         sims <- exp(prdat.sim$cond) * (1 - stats::plogis(prdat.sim$zi))
         predicted_data <- .join_simulations(data_grid, newdata, prdat, sims, ci, clean_terms)
 
-        # if we want to condition on random effects, we need to add residual
-        # variance to the confidence intervals
-        if (identical(interval, "prediction")) {
-          revar <- .get_residual_variance(model)
-          # get link-function and back-transform fitted values
-          # to original scale, so we compute proper CI
-          if (!is.null(revar)) {
-            predicted_data$conf.low <- exp(lf(predicted_data$conf.low) - tcrit * sqrt(revar))
-            predicted_data$conf.high <- exp(lf(predicted_data$conf.high) + tcrit * sqrt(revar))
-            predicted_data$std.error <- sqrt(predicted_data$std.error^2 + revar)
-          }
-        }
+        predicted_data <- add_residual_variance(predicted_data)
       }
     } else {
       predicted_data$predicted <- prdat

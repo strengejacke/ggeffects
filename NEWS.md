@@ -9,6 +9,14 @@
 
 ## Bug fixes
 
+* `predict_response()` for *glmmTMB* models with truncated families and
+  `type = "zero_inflated"` now computes confidence intervals from the standard
+  errors of `predict(type = "response")`. Before, the intervals came from
+  simulations that used the untruncated mean, so they were too wide, and models
+  without a zero-inflation component had no intervals. The predictions
+  `type = "fixed"` still return the mean parameter of the untruncated count
+  distribution (#319).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
