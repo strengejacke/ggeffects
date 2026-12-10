@@ -18,6 +18,12 @@ get_predictions.MCMCglmm <- function(model,
     interval <- "confidence"
   }
 
+  # `predict.MCMCglmm()` refits the model with `MCMCglmm()`, which sets
+  # `options(na.action = "na.pass")` and only restores the old value if the
+  # refit succeeds. Restore the user's option in any case.
+  na_action <- getOption("na.action")
+  on.exit(options(na.action = na_action), add = TRUE)
+
   model_frame <- insight::get_data(model, source = "frame", verbose = FALSE)
   new_grid <- .data_grid(
     model,
