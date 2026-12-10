@@ -22,9 +22,16 @@
 
 .list_to_character_terms <- function(x) {
   if (is.list(x)) {
+    # named values, e.g. `list(x = c(low = 1, high = 2))`, are used as labels
+    # for grouping variables. The names are lost in the character vector, so we
+    # save them as attribute
+    value_names <- .get_value_names(x)
     x <- unlist(lapply(names(x), function(i) {
       paste0(i, " [", toString(x[[i]]), "]")
     }))
+    if (length(value_names)) {
+      attr(x, "value.names") <- value_names
+    }
   }
   x
 }

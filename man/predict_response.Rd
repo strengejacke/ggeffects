@@ -451,6 +451,12 @@ Instead of a function, it is also possible to define the name of a variable
 with specific values, e.g. to define a vector \code{v = c(1000, 2000, 3000)} and
 then use \code{terms = "income [v]"}.
 
+If values are named, either because a function returns a named vector or the
+variable is a named vector, e.g. \code{v = c(low = 1000, high = 3000)}, the names
+are used as labels for the groups (the \code{group}, \code{facet}, \code{panel} and \code{grid}
+columns) when the variable is used as second to fifth focal term. The same
+applies to named vectors in a list passed to \code{terms}.
+
 You can take a random sample of any size with \code{sample=n}, e.g
 \code{terms = "income [sample=8]"}, which will sample eight values from
 all possible values of the variable \code{income}. This option is especially

@@ -66,6 +66,11 @@
   # get specific levels. "focal_terms" is now a names list, with the variable
   # names as names, and the specified values (in []) as list elements.
   focal_terms <- .get_representative_values(terms, model_frame)
+  # remember names of values, they are used as labels for grouping variables
+  value_names <- .get_value_names(focal_terms)
+  # names from `terms` that were specified as list
+  list_value_names <- attr(terms, "value.names", exact = TRUE)
+  value_names[names(list_value_names)] <- list_value_names
   # and all specified variables
   all_terms <- .clean_terms(terms)
 
@@ -479,6 +484,7 @@
     # save constant values as attribute
     attr(focal_terms, "constant.values") <- constant_values
     attr(focal_terms, "n.trials") <- n.trials
+    attr(focal_terms, "value.names") <- value_names
 
     # remember if grouping "factor" is numeric. this is possibly required
     # later when plotting data points for continuous predictors that are
@@ -603,6 +609,7 @@
   # save constant values as attribute
   attr(datlist, "constant.values") <- constant_values
   attr(datlist, "n.trials") <- n.trials
+  attr(datlist, "value.names") <- value_names
 
   # remember if grouping "factor" is numeric. this is possibly required
   # later when plotting data points for continuous predictors that are

@@ -480,7 +480,7 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
   # numeric values
   continuous_group_colors <- show_data && isTRUE(attr(x, "continuous.group"))
   if (continuous_group_colors) {
-    x$group_col <- as.numeric(as.character(x$group))
+    x$group_col <- as.numeric(as.character(.restore_named_values(x$group, x, 2)))
   } else {
     x$group_col <- x$group
   }
@@ -804,7 +804,10 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
   # set colors ----
 
   if (isTRUE(show_data) && isTRUE(attr(x, "continuous.group"))) {
-    group_breaks <- as.numeric(levels(x$group))
+    group_breaks <- suppressWarnings(as.numeric(levels(x$group)))
+    if (anyNA(group_breaks)) {
+      group_breaks <- sort(unique(x$group_col))
+    }
     color_limits <- range(c(rawdat$group_col, x$group_col))
     color_span <- diff(color_limits)
     color_values <- if (length(colors) == length(group_breaks) && is.finite(color_span) && color_span > 0) {

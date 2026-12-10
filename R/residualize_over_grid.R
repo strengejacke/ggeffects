@@ -119,6 +119,14 @@ residualize_over_grid.ggeffects <- function(grid, model, protect_names = TRUE, .
   new_d <- as.data.frame(grid, terms_to_colnames = FALSE)
   new_d <- new_d[colnames(new_d) %in% c("x", "group", "facet", "panel", "predicted")]
 
+  # grouping variables with named values are factors, restore numeric values
+  for (i in 2:4) {
+    column <- c("group", "facet", "panel")[i - 1]
+    if (column %in% colnames(new_d)) {
+      new_d[[column]] <- .restore_named_values(new_d[[column]], grid, i)
+    }
+  }
+
   colnames(new_d)[colnames(new_d) %in% c("x", "group", "facet", "panel")] <- attr(grid, "terms")
 
   my_points <- residualize_over_grid(new_d, model, predictor_name = "predicted", ...)

@@ -138,12 +138,18 @@ ggaverage <- function(model,
   attributes(prediction_data)$constant.values <- NULL
   attributes(data_grid)$constant.values <- NULL
 
+  # `unique()` drops the names of named values, which are used as group labels
+  value_names <- attr(data_grid, "value.names", exact = TRUE)
+  named_values <- intersect(names(value_names), names(at_list))
+  at_list[named_values] <- value_names[named_values]
+
   result <- .post_processing_predictions(
     model = model,
     prediction_data = prediction_data,
     original_model_frame = original_model_frame,
     cleaned_terms = cleaned_terms,
-    averaged_predictions = TRUE
+    averaged_predictions = TRUE,
+    value_names = value_names
   )
 
   .post_processing_labels_and_data(

@@ -261,7 +261,8 @@ ggpredict_helper <- function(model,
     model = model,
     prediction_data = prediction_data,
     original_model_frame = original_model_frame,
-    cleaned_terms = cleaned_terms
+    cleaned_terms = cleaned_terms,
+    value_names = attr(data_grid, "value.names", exact = TRUE)
   )
   eta <- attr(prediction_data, "marginal_linear_predictor", exact = TRUE)
   if (!is.null(eta)) {
