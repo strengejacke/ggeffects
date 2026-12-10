@@ -484,6 +484,7 @@
     # save constant values as attribute
     attr(focal_terms, "constant.values") <- constant_values
     attr(focal_terms, "n.trials") <- n.trials
+    attr(focal_terms, "value.names") <- value_names
 
     # remember if grouping "factor" is numeric. this is possibly required
     # later when plotting data points for continuous predictors that are

@@ -287,7 +287,8 @@ ggemmeans <- function(
     model = model,
     prediction_data = prediction_data,
     original_model_frame = original_model_frame,
-    cleaned_terms = cleaned_terms
+    cleaned_terms = cleaned_terms,
+    value_names = attr(data_grid, "value.names", exact = TRUE)
   )
 
   .post_processing_labels_and_data(

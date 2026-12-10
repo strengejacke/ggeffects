@@ -90,3 +90,22 @@ test_that("plot, named group values are used in legend and with raw data", {
   expect_s3_class(plot(out, show_data = TRUE, verbose = FALSE), "ggplot")
   expect_s3_class(plot(out, show_residuals = TRUE, verbose = FALSE), "ggplot")
 })
+
+test_that("predict_response, named values are used as group labels for all margins", {
+  skip_if_not_installed("emmeans")
+  skip_if_not_installed("marginaleffects")
+  fit <- lm(mpg ~ hp * drat, data = mtcars)
+  v <- c(low = 3, high = 4)
+  for (margin in c("mean_reference", "mean_mode", "marginalmeans", "empirical", "counterfactual")) {
+    out <- predict_response(
+      fit,
+      c("hp [50, 100]", "drat [v]"),
+      margin = margin,
+      verbose = FALSE
+    )
+    expect_identical(levels(out$group), c("low", "high"), info = margin)
+    expect_identical(as.character(out$group), rep(c("low", "high"), 2), info = margin)
+    # plots with raw data use the numeric values for the color scale
+    expect_no_warning(print(plot(out, show_data = TRUE, verbose = FALSE)))
+  }
+})
