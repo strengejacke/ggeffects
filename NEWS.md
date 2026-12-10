@@ -9,6 +9,9 @@
 
 ## Bug fixes
 
+* `ggpredict()` and other functions no longer fail when a Date (or date-time)
+  covariate is held constant. The most frequent date is used as typical value.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
