@@ -102,13 +102,15 @@
   if (is.null(model)) {
     return(NULL)
   }
-  # extract residual variance, if not provided
+  # extract residual variance, if not provided. Without random effects, the
+  # link function only relates the linear predictor to the mean, so the
+  # back-transformed prediction is already the mean and needs no correction.
+  # A user-provided `sigma` is always used.
   if (is.null(residual_variance)) {
-    if (insight::is_mixed_model(model)) {
-      residual_variance <- .safe(insight::get_variance_residual(model))
-    } else {
-      residual_variance <- .get_residual_variance(model) # returns sigma^2
+    if (!insight::is_mixed_model(model)) {
+      return(NULL)
     }
+    residual_variance <- .safe(insight::get_variance_residual(model))
   }
   # we need residual variance
   if (is.null(residual_variance)) {
@@ -139,16 +141,21 @@
 }
 
 
-.check_bias_correction <- function(model, type, bias_correction, verbose = TRUE) {
+.check_bias_correction <- function(model, type, bias_correction, verbose = TRUE, user_variance = FALSE) {
   # exception: sdmTMB. return FALSE
   if (inherits(model, "sdmTMB")) {
     return(FALSE)
   }
-  # sanity check - bias correction only for mixed models for now
-  if (isTRUE(bias_correction) && !insight::is_mixed_model(model) && !inherits(model, c("gee", "geeglm"))) {
+  # sanity check - bias correction only for mixed models, because without
+  # random effects, the back-transformed prediction is already the mean. We
+  # still apply it if the user provides `sigma`.
+  if (isTRUE(bias_correction) && !insight::is_mixed_model(model) && !isTRUE(user_variance)) {
     bias_correction <- FALSE
     if (verbose) {
-      insight::format_alert("Bias-correction is currently only supported for mixed or gee models. No bias-correction is applied.") # nolint
+      insight::format_alert(
+        "Bias-correction is currently only supported for mixed models. No bias-correction is applied.",
+        "To apply it anyway, set `sigma`."
+      )
     }
   }
   info <- insight::model_info(model)

@@ -9,6 +9,11 @@
 
 ## Bug fixes
 
+* `bias_correction = TRUE` no longer changes the predictions of models without
+  random effects (including `gee` models), where the back-transformed link-scale
+  prediction is already the mean. A message says that the correction applies to
+  mixed models. A user-supplied `sigma` is still used.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

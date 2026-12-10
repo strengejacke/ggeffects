@@ -93,7 +93,8 @@ ggpredict <- function(model,
     model,
     type = type,
     bias_correction = bias_correction,
-    verbose = verbose
+    verbose = verbose,
+    user_variance = !is.null(list(...)[["sigma"]])
   )
 
   # process "terms", so we have the default character format. Furthermore,

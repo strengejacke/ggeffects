@@ -94,7 +94,8 @@ ggeffect <- function(model, terms, ci_level = 0.95, bias_correction = FALSE, ver
     model,
     type = "fixed",
     bias_correction = bias_correction,
-    verbose = verbose
+    verbose = verbose,
+    user_variance = !is.null(list(...)[["sigma"]])
   )
 
   # check whether we have an argument "transformation" for effects()-function

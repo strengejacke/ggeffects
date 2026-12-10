@@ -44,7 +44,8 @@ ggemmeans <- function(
     model,
     type = "fixed",
     bias_correction = bias_correction,
-    verbose = verbose
+    verbose = verbose,
+    user_variance = !is.null(additional_dot_args$sigma)
   )
 
   # check if sigma is provided when `bias_correction = TRUE`, else use default

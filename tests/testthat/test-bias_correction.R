@@ -16,6 +16,14 @@ test_that("ggpredict, bias_correction, glm", {
     predict_response(m1, "var_binom", bias_correction = TRUE),
     regex = "Bias-correction is currently only supported"
   )
+
+  # no change without random effects, unless `sigma` is set
+  base <- predict_response(m1, "var_binom", verbose = FALSE)
+  out <- suppressMessages(predict_response(m1, "var_binom", bias_correction = TRUE))
+  expect_equal(out$predicted, base$predicted, tolerance = 1e-10)
+  p <- base$predicted
+  out <- predict_response(m1, "var_binom", bias_correction = TRUE, sigma = 1.5)
+  expect_equal(out$predicted, p + 1.5^2 / 2 * p * (1 - p) * (1 - 2 * p), tolerance = 1e-6)
 })
 
 test_that("ggpredict, bias_correction, mixed", {
