@@ -78,6 +78,7 @@ ggpredict <- function(model,
                       verbose = TRUE,
                       ...) {
   # check arguments
+  .check_newdata_arg(margin = "mean_reference", ...)
   type <- .validate_type_argument(model, type)
 
   # check formula

@@ -670,6 +670,9 @@ predict_response <- function(
     )
   )
 
+  # `newdata` is only supported for margin = "empirical"
+  .check_newdata_arg(margin, ...)
+
   # save name, so it can later be retrieved from environment
   model_name <- insight::safe_deparse(substitute(model))
 

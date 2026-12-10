@@ -504,3 +504,18 @@ is.gamm4 <- function(x) {
   }
   ifnotfound
 }
+
+# `newdata` is only supported for the "empirical" margin (and its aliases).
+# Elsewhere, it would clash with the `newdata` argument that we pass to the
+# predict() method, or would be silently ignored.
+.check_newdata_arg <- function(margin = "", ...) {
+  if (
+    "newdata" %in% names(list(...)) &&
+      !margin %in% c("empirical", "counterfactual", "average", "marginaleffects")
+  ) {
+    insight::format_error(
+      "Argument `newdata` is not supported by this function.",
+      "Use `margin = \"empirical\"` to compute predictions for a data frame."
+    )
+  }
+}

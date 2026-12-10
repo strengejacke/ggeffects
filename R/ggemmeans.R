@@ -17,6 +17,7 @@ ggemmeans <- function(
   ...
 ) {
   insight::check_if_installed("emmeans")
+  .check_newdata_arg(margin = "marginalmeans", ...)
   additional_dot_args <- list(...)
 
   # process vcov-arguments
