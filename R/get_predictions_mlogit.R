@@ -14,6 +14,24 @@ get_predictions.mlogit <- function(model,
                                    model_info = NULL,
                                    verbose = TRUE,
                                    ...) {
+  # the first formula part holds covariates that vary by alternative. A row of
+  # the data grid gives all alternatives the same value of such a covariate.
+  # With a generic coefficient, this does not change the probabilities.
+  alt_specific <- tryCatch(
+    all.vars(stats::formula(stats::formula(model), lhs = 0, rhs = 1)),
+    error = function(e) NULL
+  )
+  alt_specific <- intersect(alt_specific, .clean_terms(terms))
+  if (length(alt_specific) && verbose) {
+    insight::format_warning(
+      sprintf(
+        "Predictions are constant across %s, because the variable varies by alternative.",
+        toString(paste0("`", alt_specific, "`"))
+      ),
+      "All alternatives get the same value of an alternative-specific variable in the data grid, so the value cancels out of the choice probabilities. Use a variable from the individual-specific formula part (after `|`) as focal term."
+    )
+  }
+
   # mlogit predicts one choice situation per set of rows, with one row per
   # alternative. Each row of the data grid becomes one choice situation, in
   # which all alternatives get the covariate values of that grid row.
