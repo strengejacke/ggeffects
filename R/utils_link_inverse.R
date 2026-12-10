@@ -161,14 +161,10 @@
 }
 
 
-.check_bias_correction <- function(model, type, bias_correction, verbose = TRUE, user_variance = FALSE) {
-  # exception: sdmTMB. return FALSE
-  if (inherits(model, "sdmTMB")) {
-    return(FALSE)
-  }
-  # sanity check - bias correction only for mixed models, because without
-  # random effects, the back-transformed prediction is already the mean. We
-  # still apply it if the user provides `sigma`.
+# Without random effects, the back-transformed prediction is already the mean,
+# so bias correction only applies to mixed models. We still apply it if the user
+# provides `sigma`.
+.check_bias_correction_mixed <- function(model, bias_correction, verbose, user_variance) {
   if (isTRUE(bias_correction) && !insight::is_mixed_model(model) && !isTRUE(user_variance)) {
     bias_correction <- FALSE
     if (verbose) {
@@ -178,6 +174,17 @@
       )
     }
   }
+  bias_correction
+}
+
+
+.check_bias_correction <- function(model, type, bias_correction, verbose = TRUE, user_variance = FALSE) {
+  # exception: sdmTMB. return FALSE
+  if (inherits(model, "sdmTMB")) {
+    return(FALSE)
+  }
+  # sanity check - bias correction only for mixed models
+  bias_correction <- .check_bias_correction_mixed(model, bias_correction, verbose, user_variance)
   info <- insight::model_info(model)
   # sanity check - multivariate models?
   if (insight::is_multivariate(model)) {
