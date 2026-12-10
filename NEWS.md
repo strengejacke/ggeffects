@@ -9,6 +9,12 @@
 
 ## Bug fixes
 
+* `ggpredict()` for `MCMCglmm` models with a predictor held constant (or a
+  binary response) set the global option `na.action` to `"na.pass"`. Later
+  calls of `lm()` or `glm()` in the same session then kept rows with missing
+  values and failed with "NA/NaN/Inf in 'x'". `ggpredict()` now restores the
+  option.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

@@ -40,11 +40,14 @@ test_that("ggpredict, binary response", {
     burnin = 300,
     thin = 1
   )
+  na_action <- getOption("na.action")
   p <- suppressWarnings(ggpredict(m, "x"))
   expect_true(all(p$predicted >= 0 & p$predicted <= 1))
   p <- suppressWarnings(ggpredict(m, "x [1]"))
   expect_identical(nrow(p), 1L)
   expect_true(p$predicted >= 0 && p$predicted <= 1)
+  # the failed refit in predict.MCMCglmm() must not change the global option
+  expect_identical(getOption("na.action"), na_action)
 })
 
 test_that("ggpredict, categorical focal term and constant covariate", {
