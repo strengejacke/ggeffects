@@ -9,6 +9,12 @@
 
 ## Bug fixes
 
+* `ggpredict()` for *fixest* models uses the variance-covariance matrix of the
+  model. *fixest* 0.13.0 changed its default from clustered to IID standard
+  errors, so confidence intervals for models with fixed effects and default
+  settings differ between *fixest* versions. The tests now set the standard
+  errors explicitly (#670).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
