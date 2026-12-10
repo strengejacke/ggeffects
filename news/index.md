@@ -16,6 +16,19 @@ CRAN release: 2026-12-03
 
 ### Bug fixes
 
+- `ggpredict(type = "zero_inflated")` for *glmmTMB* models dropped the
+  confidence intervals when a spline term like
+  [`ns()`](https://rdrr.io/r/splines/ns.html) or
+  [`bs()`](https://rdrr.io/r/splines/bs.html) was held constant. The
+  simulation now builds the model matrix from the terms stored in the
+  model, so [`ns()`](https://rdrr.io/r/splines/ns.html),
+  [`bs()`](https://rdrr.io/r/splines/bs.html),
+  [`poly()`](https://rdrr.io/r/stats/poly.html) and
+  [`scale()`](https://rdrr.io/r/base/scale.html) terms use the knots,
+  bases and centering of the fitted model. Confidence intervals for
+  models with such terms change
+  ([\#240](https://github.com/strengejacke/ggeffects/issues/240)).
+
 - [`test_predictions()`](https://strengejacke.github.io/ggeffects/reference/test_predictions.md)
   with `margin = "average"` (or `"empirical"`, `"counterfactual"`) no
   longer fails with “logical subscript too long” when testing
