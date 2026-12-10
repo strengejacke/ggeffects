@@ -145,7 +145,9 @@
       }
 
       # factors that are held constant (e.g. via `condition`) have only one
-      # level in the data grid, which breaks `model.matrix()`. Restore all levels.
+      # level in the data grid, which breaks `model.matrix()`. Character
+      # predictors keep their order of appearance in the data grid, which gives
+      # columns that do not match the coefficients. Restore the model's levels.
       newdata <- .restore_factor_levels(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
 
       # ordered factors must keep their (polynomial) contrasts, else

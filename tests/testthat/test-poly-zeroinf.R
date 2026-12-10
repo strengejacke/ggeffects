@@ -164,4 +164,12 @@ test_that("ggpredict, glmmTMB, zero-inflated CI with character predictor", {
   expect_equal(out_chr$predicted, out_fct$predicted, tolerance = 1e-3)
   expect_equal(out_chr$conf.low, out_fct$conf.low, tolerance = 0.1)
   expect_equal(out_chr$conf.high, out_fct$conf.high, tolerance = 0.1)
+  # factor levels in `terms` in another order than in the model
+  set.seed(1)
+  out_rev <- as.data.frame(suppressMessages(
+    ggpredict(m_fct, "mined [no, yes]", type = "zero_inflated", verbose = FALSE)
+  ))
+  out_rev <- out_rev[order(as.character(out_rev$x)), ]
+  expect_equal(out_rev$conf.low, out_fct$conf.low, tolerance = 1e-6)
+  expect_equal(out_rev$conf.high, out_fct$conf.high, tolerance = 1e-6)
 })

@@ -16,9 +16,10 @@
   centering of the fitted model. Confidence intervals for models with such
   terms change (#240).
 
-* `ggpredict(type = "zero_inflated")` for *glmmTMB* models with a character
-  predictor attached the confidence intervals to the wrong levels, because the
-  levels of the data grid were not sorted like the levels used by the model.
+* `ggpredict(type = "zero_inflated")` for *glmmTMB* models attached the
+  confidence intervals to the wrong levels of character predictors, and of
+  factors whose levels `terms` listed in another order (like
+  `"mined [no, yes]"`). The simulation now uses the level order of the model.
 
 * `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
   no longer fails with "logical subscript too long" when testing categorical
