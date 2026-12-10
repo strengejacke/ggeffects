@@ -16,6 +16,13 @@ CRAN release: 2026-12-03
 
 ### Bug fixes
 
+- `test_predictions(engine = "ggeffects")` for models with a
+  log-transformed (or otherwise transformed) response used standard
+  errors on the transformed scale for contrasts on the back-transformed
+  scale. Confidence intervals and p-values now use standard errors from
+  the delta method
+  ([\#594](https://github.com/strengejacke/ggeffects/issues/594)).
+
 - `ggpredict(type = "zero_inflated")` for *glmmTMB* models dropped the
   confidence intervals when a spline term like
   [`ns()`](https://rdrr.io/r/splines/ns.html) or
