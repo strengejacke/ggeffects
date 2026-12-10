@@ -59,7 +59,7 @@ test_that("ggpredict, bias_correction, mixed", {
     "var_binom",
     type = "response",
     bias.adjust = TRUE,
-    sigma = sqrt(insight::get_variance_residual(m1))
+    sigma = sqrt(ggeffects:::.get_bias_variance(m1))
   ))
 
   expect_equal(out1$predicted, out3$prob, tolerance = 1e-3)
@@ -94,6 +94,21 @@ test_that("ggpredict bias-corrects glmer estimates and interval endpoints once",
   expect_equal(point_only$predicted, corrected$predicted, tolerance = 1e-10)
 })
 
+test_that("ggpredict, bias_correction uses the random-effect variance", {
+  set.seed(42)
+  var_re <- 0.5
+  g <- factor(rep(1:100, each = 20))
+  f <- factor(rep(c("A", "B"), 1000))
+  eta <- 0.3 + 0.4 * (f == "B") + rnorm(100, 0, sqrt(var_re))[g]
+  d <- data.frame(y = rpois(2000, exp(eta)), f = f, g = g)
+  m <- suppressMessages(suppressWarnings(
+    lme4::glmer(y ~ f + (1 | g), family = poisson(), data = d)
+  ))
+  truth <- exp(0.3 + c(0, 0.4) + var_re / 2)
+  out <- predict_response(m, "f", bias_correction = TRUE, verbose = FALSE)
+  expect_equal(out$predicted, truth, tolerance = 0.05)
+})
+
 skip_if_not_installed("glmmTMB")
 test_that("ggpredict, bias_correction, glmmTMB", {
   data(Salamanders, package = "glmmTMB")
@@ -111,7 +126,7 @@ test_that("ggpredict, bias_correction, glmmTMB", {
     "mined",
     type = "response",
     bias.adjust = TRUE,
-    sigma = sqrt(insight::get_variance_residual(m3))
+    sigma = sqrt(ggeffects:::.get_bias_variance(m3))
   ))
   withr::with_options(
     list(ggeffects_warning_bias_correction = TRUE),
@@ -132,7 +147,7 @@ test_that("ggpredict, bias_correction, glmmTMB", {
   result1 <- test_predictions(out3, engine = "ggeffects")
   result2 <- test_predictions(out4, engine = "ggeffects")
   expect_equal(result1$Contrast, -1.84456, tolerance = 1e-3)
-  expect_equal(result2$Contrast, -2.11459, tolerance = 1e-3)
+  expect_equal(result2$Contrast, -1.89361, tolerance = 1e-3)
 
   out5 <- predict_response(m3, "mined", verbose = FALSE)
   expect_equal(out5$predicted, c(0.93517, 2.57911), tolerance = 1e-3)

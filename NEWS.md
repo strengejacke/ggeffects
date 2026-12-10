@@ -9,6 +9,14 @@
 
 ## Bug fixes
 
+* For mixed models, the default variance of `bias_correction = TRUE` is now the
+  total variance of the random effects (including observation-level random
+  effects), as recommended by *emmeans* for population-averaged means, instead of
+  the distribution-specific residual variance. In a simulated Poisson GLMM
+  (random-intercept variance 0.25), the bias of the means relative to the
+  population-averaged mean changes from +24% to +2% (without correction: -10%).
+  Use `sigma` to set another value.
+
 * `ggemmeans()` for *glmmTMB* models failed with "'mode' and 'rescale' are only
   available for ordinal fits" with *glmmTMB* 1.1.15 or later, because `mode`
   was passed to `emmeans::emmeans()`. It is now omitted for non-ordinal models.

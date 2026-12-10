@@ -50,7 +50,7 @@ ggemmeans <- function(
 
   # check if sigma is provided when `bias_correction = TRUE`, else use default
   if (isTRUE(bias_correction) && is.null(additional_dot_args$sigma)) {
-    residual_variance <- insight::get_variance_residual(model)
+    residual_variance <- .get_bias_variance(model)
   } else {
     residual_variance <- NULL
   }

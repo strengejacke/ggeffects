@@ -95,6 +95,26 @@
 }
 
 
+# total variance of the random effects, including observation-level random
+# effects (`var.dispersion`), as recommended in the emmeans vignette
+# "transformations" (section on bias adjustment in GLMMs) for population-averaged
+# means. `insight::get_variance_random()` alone omits observation-level effects.
+.get_bias_variance <- function(model) {
+  variances <- .safe(insight::get_variance(model, verbose = FALSE))
+  if (is.null(variances) || is.null(variances$var.random)) {
+    return(NULL)
+  }
+  out <- variances$var.random
+  if (!is.null(variances$var.dispersion) && !is.na(variances$var.dispersion)) {
+    out <- out + variances$var.dispersion
+  }
+  if (is.na(out)) {
+    return(NULL)
+  }
+  as.numeric(out)
+}
+
+
 # apply bias-correction for back-transformation of predictions on the link-scale
 # we want sigma^2 (residual_variance) here to calculate the correction
 .bias_correction <- function(model = NULL, residual_variance = NULL) {
@@ -110,7 +130,7 @@
     if (!insight::is_mixed_model(model)) {
       return(NULL)
     }
-    residual_variance <- .safe(insight::get_variance_residual(model))
+    residual_variance <- .get_bias_variance(model)
   }
   # we need residual variance
   if (is.null(residual_variance)) {

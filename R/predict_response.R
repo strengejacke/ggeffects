@@ -172,8 +172,11 @@
 #' so the result on the original data scale is biased due to _Jensen's
 #' inequality_. That means, when `type = "fixed"` (the default) and population
 #' level predictions are returned, it is recommended to set `bias_correction = TRUE`.
-#' For the Taylor adjustment, [`insight::get_variance_residual()`] supplies the
-#' default variance. Use `sigma` to supply a standard deviation. Note that
+#' For the Taylor adjustment, the default variance is the total variance of the
+#' random effects, including observation-level random effects (see
+#' [`insight::get_variance()`]). This follows the recommendation for
+#' population-averaged means in the **emmeans** vignette "transformations".
+#' Use `sigma` to supply a standard deviation. Note that
 #' `bias_correction` currently only applies to mixed models, where there are
 #' additive random components involved and where that bias-adjustment can be
 #' appropriate. If `ggemmeans()` is called, bias-correction can also be applied
