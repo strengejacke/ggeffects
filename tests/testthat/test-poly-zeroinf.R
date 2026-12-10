@@ -132,3 +132,36 @@ test_that("ggpredict, glmmTMB, zero-inflated CI with spline term held constant",
   expect_false(anyNA(out$conf.low))
   expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
 })
+
+test_that("ggpredict, glmmTMB, zero-inflated CI with character predictor", {
+  # character predictors are sorted by `model.matrix()`, the data grid keeps
+  # the order of appearance ("yes" before "no")
+  data(Salamanders, package = "glmmTMB")
+  d <- Salamanders
+  d$mined_chr <- as.character(d$mined)
+  m_fct <- glmmTMB::glmmTMB(
+    count ~ mined + (1 | site),
+    ziformula = ~mined,
+    family = glmmTMB::truncated_poisson(),
+    data = d
+  )
+  m_chr <- glmmTMB::glmmTMB(
+    count ~ mined_chr + (1 | site),
+    ziformula = ~mined_chr,
+    family = glmmTMB::truncated_poisson(),
+    data = d
+  )
+  set.seed(1)
+  out_fct <- as.data.frame(suppressMessages(
+    ggpredict(m_fct, "mined", type = "zero_inflated", verbose = FALSE)
+  ))
+  set.seed(1)
+  out_chr <- as.data.frame(suppressMessages(
+    ggpredict(m_chr, "mined_chr", type = "zero_inflated", verbose = FALSE)
+  ))
+  out_fct <- out_fct[order(as.character(out_fct$x)), ]
+  out_chr <- out_chr[order(as.character(out_chr$x)), ]
+  expect_equal(out_chr$predicted, out_fct$predicted, tolerance = 1e-3)
+  expect_equal(out_chr$conf.low, out_fct$conf.low, tolerance = 0.1)
+  expect_equal(out_chr$conf.high, out_fct$conf.high, tolerance = 0.1)
+})
