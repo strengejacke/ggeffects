@@ -2,6 +2,9 @@
 
 ## New features
 
+* `vcov()` can return only the prediction variances with `diagonal = TRUE`
+  when the full covariance matrix is too large (#198).
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
