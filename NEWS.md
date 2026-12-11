@@ -9,6 +9,11 @@
 
 ## Bug fixes
 
+* `ggpredict(type = "zero_inflated")` and `ggemmeans(type = "zero_inflated")`
+  returned predicted values attached to the wrong levels of a factor when
+  `terms` listed the levels in another order than the sorted levels, for
+  example `"xn [10, 5, 2]"` for a factor with levels 2, 5 and 10.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
