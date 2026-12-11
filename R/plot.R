@@ -336,21 +336,28 @@ plot.ggeffects <- function(x,
   }
 
 
-  # if we have a numeric variable as facet, also add variable name for more
-  # intuitive labelling
-  if (facets && (is.numeric(x$facet) || isTRUE(attr(x, "numeric.facet", exact = TRUE)))) {
-    x$facet <- sprintf(
-      "%s = %g",
-      attr(x, "terms", exact = TRUE)[3],
-      .factor_to_numeric(x$facet)
-    )
+  # Use the same labels for predictions and observations in numeric panels.
+  raw_data <- attr(x, "rawdata", exact = TRUE)
+  dimensions <- c(facet = 3L, panel = 4L)[c(facets, has_panel)]
+  for (dimension in names(dimensions)) {
+    values <- x[[dimension]]
+    if (is.numeric(values) || isTRUE(attr(x, paste0("numeric.", dimension), exact = TRUE))) {
+      labels <- sprintf(
+        "%s = %g",
+        attr(x, "terms", exact = TRUE)[dimensions[[dimension]]],
+        .factor_to_numeric(values)
+      )
+      x[[dimension]] <- labels
+      if (show_data && !is.null(raw_data[[dimension]])) {
+        matches <- match(as.character(raw_data[[dimension]]), as.character(values))
+        keep <- !is.na(matches)
+        raw_data <- raw_data[keep, , drop = FALSE]
+        raw_data[[dimension]] <- labels[matches[keep]]
+      }
+    }
   }
-  if (has_panel && (is.numeric(x$has_panel) || isTRUE(attr(x, "numeric.panel", exact = TRUE)))) {
-    x$panel <- sprintf(
-      "%s = %g",
-      attr(x, "terms", exact = TRUE)[4],
-      .factor_to_numeric(x$panel)
-    )
+  if (show_data && !is.null(raw_data)) {
+    attr(x, "rawdata") <- raw_data
   }
 
   # one integrated ("patchworked") plot only if we have multiple panels

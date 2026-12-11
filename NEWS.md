@@ -9,6 +9,9 @@
 
 ## Bug fixes
 
+* Raw observations now appear in their matching numeric facets and panels
+  when using `plot(show_data = TRUE)` (#246).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
