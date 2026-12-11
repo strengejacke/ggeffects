@@ -42,7 +42,8 @@
   *speedglm*, *svyglm.nb* and *averaging* models.
 
 * Standard errors of *zeroinfl* and *hurdle* models were zero or missing when a
-  character predictor was held constant.
+  character predictor was held constant, or when the count model had an offset
+  and an interaction term.
 
 * `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
   no longer fails with "logical subscript too long" when testing categorical
