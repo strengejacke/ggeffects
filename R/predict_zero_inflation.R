@@ -231,10 +231,6 @@
 
       newdata <- .restore_ordered_factors(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
 
-      # character predictors keep their order of appearance in the data grid,
-      # which gives columns that do not match the coefficients
-      newdata <- .restore_factor_levels(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
-
       x.cond <- stats::model.matrix(condformula, newdata)
       beta.cond <- lme4::fixef(model, sub_model = "main")
 

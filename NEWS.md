@@ -21,12 +21,23 @@
   factors whose levels `terms` listed in another order (like
   `"mined [no, yes]"`). The simulation now uses the level order of the model.
 
-* Confidence intervals and predictions for character predictors were attached
-  to the wrong levels for *zeroinfl*, *hurdle* and *MixMod* models with
-  `type = "zero_inflated"`, for *zeroinfl* and *hurdle* models with
-  `type = "fixed"` or `type = "zi_prob"`, and for `ggpredict()` and `ggemmeans()`
-  of models with a robust `vcov`. The model matrix now uses the sorted levels
-  of the character variable, like the fitted model.
+* Standard errors from the variance-covariance matrix used the wrong columns of
+  the model matrix for character focal terms, and for factor focal terms when
+  `terms` listed the levels in another order or without the reference level
+  (like `"x [c, b]"`). Confidence intervals were wrong or missing, for example
+  with `vcov` or `interval = "prediction"`, for *lme*, *gls*, *polr* and
+  *zeroinfl* models, and in `vcov()` and `test_predictions(engine = "ggeffects")`.
+  *polr* models with character focal terms failed. The model matrix now uses
+  the levels of the fitted model. This also fixes `type = "zero_inflated"` for
+  *zeroinfl* and *hurdle* models, and predictions of *lme* and *glmmPQL* models
+  with two character focal terms.
+
+* `ggpredict()` with `vcov` attached the standard errors to the wrong rows when
+  there was more than one focal term, for *glm*, *brglm*, *bayesglm*, *glmRob*,
+  *speedglm*, *svyglm.nb* and *averaging* models.
+
+* Standard errors of *zeroinfl* and *hurdle* models were zero or missing when a
+  character predictor was held constant.
 
 * `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
   no longer fails with "logical subscript too long" when testing categorical

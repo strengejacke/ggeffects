@@ -158,6 +158,12 @@ vcov.ggeffects <- function(object,
   # get variance-covariance matrix
   vcm <- .get_variance_covariance_matrix(model, vcov, vcov_args)
 
+  # coefficients of the count model of pscl models have a "count_" prefix,
+  # columns of the model matrix have not. Remove it, so columns can be matched
+  if (inherits(model, c("zeroinfl", "hurdle"))) {
+    dimnames(vcm) <- lapply(dimnames(vcm), function(i) sub("^count_", "", i))
+  }
+
   model_terms <- tryCatch(
     stats::terms(model),
     error = function(e) insight::find_formula(model, verbose = FALSE)$conditional

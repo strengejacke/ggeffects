@@ -270,3 +270,20 @@ test_that("ggpredict, zeroinfl and hurdle, character and factor predictors agree
     }
   }
 })
+
+test_that("ggpredict, zeroinfl, standard errors with character predictor held constant", {
+  # "narrow" is the most common value and the reference level
+  d <- Salamanders
+  d$mined_chr <- as.character(d$mined)
+  d$cover_chr <- ifelse(d$cover > 1, "wide", "narrow")
+  m <- pscl::zeroinfl(count ~ mined_chr + cover_chr | mined_chr, dist = "poisson", data = d)
+  out <- suppressMessages(ggpredict(m, "mined_chr", verbose = FALSE))
+  newdata <- data.frame(
+    mined_chr = factor(as.character(out$x), levels = c("no", "yes")),
+    cover_chr = factor("narrow", levels = c("narrow", "wide"))
+  )
+  X <- stats::model.matrix(~ mined_chr + cover_chr, newdata)
+  count_coef <- startsWith(rownames(stats::vcov(m)), "count_")
+  V <- stats::vcov(m)[count_coef, count_coef]
+  expect_equal(out$std.error, sqrt(rowSums((X %*% V) * X)), tolerance = 1e-6, ignore_attr = TRUE)
+})
