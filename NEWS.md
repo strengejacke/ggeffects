@@ -9,6 +9,9 @@
 
 ## Bug fixes
 
+* `ggpredict()` now returns predictions and confidence intervals for each row
+  of the requested grid for `mmrm` models (#649).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

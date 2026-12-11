@@ -74,6 +74,7 @@ Suggests:
     mgcv,
     mclogit,
     mlogit,
+    mmrm,
     nestedLogit (>= 0.3.0),
     nlme,
     nnet,
