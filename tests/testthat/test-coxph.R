@@ -54,3 +54,40 @@ test_that("ggpredict", {
   expect_equal(head(p$x, 10), c(1, 1, 1, 1, 1, 1, 1, 1, 140, 140), tolerance = 1e-2)
   expect_equal(head(p$predicted, 10), c(0, 0, 0, 0, 0, 0, 0, 0, 0, 0), tolerance = 1e-2)
 })
+
+
+test_that("Cox survival predictions keep single curves and requested confidence levels", {
+  fit <- survival::coxph(survival::Surv(time, status) ~ sex, data = survival::lung)
+  term <- "sex [1]"
+  grid <- data_grid(fit, term)
+  reference <- survival::survfit(fit, newdata = grid, conf.int = 0.9)
+  prediction <- ggpredict(fit, term, type = "survival", ci_level = 0.9)
+  rows <- match(reference$time, prediction$x)
+
+  expect_equal(prediction$predicted[rows], as.vector(reference$surv))
+  expect_equal(prediction$conf.low[rows], as.vector(reference$lower))
+  expect_equal(prediction$conf.high[rows], as.vector(reference$upper))
+  threshold <- stats::quantile(reference, probs = 0.25)$quantile
+  expect_equal(prediction$x[which(prediction$predicted <= 0.75)[1]], unname(threshold))
+
+  prediction <- ggpredict(fit, term, type = "survival", ci_level = NA)
+  expect_equal(prediction$predicted[match(reference$time, prediction$x)], as.vector(reference$surv))
+  expect_false("conf.low" %in% names(prediction))
+
+  prediction <- ggpredict(fit, term, type = "cumulative_hazard")
+  expect_equal(prediction$predicted[match(reference$time, prediction$x)], as.vector(reference$cumhaz))
+})
+
+test_that("Cox survival uses the requested confidence level for multiple profiles", {
+  fit <- survival::coxph(survival::Surv(time, status) ~ sex, data = survival::lung)
+  reference <- survival::survfit(fit, newdata = data_grid(fit, "sex"), conf.int = 0.8)
+  prediction <- ggpredict(fit, "sex", type = "survival", ci_level = 0.8)
+
+  for (i in seq_along(levels(prediction$group))) {
+    profile <- prediction[prediction$group == levels(prediction$group)[i], ]
+    rows <- match(reference$time, profile$x)
+    expect_equal(profile$predicted[rows], unname(reference$surv[, i]))
+    expect_equal(profile$conf.low[rows], unname(reference$lower[, i]))
+    expect_equal(profile$conf.high[rows], unname(reference$upper[, i]))
+  }
+})
