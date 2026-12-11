@@ -559,6 +559,13 @@ of \code{predict()}, which will be set to its typical value (see
 multinominal outcomes, have an additional column \code{response.level}, which
 indicates with which level of the response variable the predicted values are
 associated.
+
+\code{ordinal::clmm()} drops unused response levels when it fits the model.
+Predicted probabilities therefore cover the response levels retained in the
+fitted model. If \code{response.level} contains numeric indices, they refer to
+positions in the fitted response factor. Use
+\code{levels(stats::model.response(stats::model.frame(model)))} to see the level
+names in that order.
 }
 
 \section{Averaged model predictions (package \strong{MuMIn})}{
