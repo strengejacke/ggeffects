@@ -236,6 +236,12 @@ vcov.ggeffects <- function(object,
     vcm <- vcm[keep_vcov_cols, keep_vcov_cols, drop = FALSE]
   }
 
+  # character focal terms are converted to factors with the levels in order of
+  # appearance in the data grid. The columns of the model matrix would then not
+  # match the coefficients, so restore the levels of the model data
+  focal_terms <- intersect(original_terms, colnames(newdata))
+  newdata[focal_terms] <- .restore_factor_levels(newdata[focal_terms], model_frame)
+
   # sanity check - if "scale()" was used in formula, and that variable is
   # held constant, then scale() will return NA and no SEs are returned.
   # To check this, we extract all terms, and also save the cleaned terms as names

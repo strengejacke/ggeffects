@@ -95,3 +95,41 @@ test_that("ggpredict, zero-inflated, ordered factors", {
   expect_equal(out_o$conf.low, out_f$conf.low, tolerance = 0.02)
   expect_equal(out_o$conf.high, out_f$conf.high, tolerance = 0.02)
 })
+
+test_that("ggpredict, ggemmeans, zero-inflated, character predictors", {
+  # character predictors are sorted by `model.matrix()`, the data grid keeps
+  # the order of appearance ("b" before "a")
+  data(fish, package = "ggeffects")
+  d <- fish
+  d$f <- factor(c("b", "a")[as.integer(d$camper)])
+  d$ch <- as.character(d$f)
+  m_f <- GLMMadaptive::mixed_model(
+    count ~ child + f,
+    random = ~ 1 | persons,
+    zi_fixed = ~ child + f,
+    data = d,
+    family = GLMMadaptive::zi.poisson()
+  )
+  m_c <- GLMMadaptive::mixed_model(
+    count ~ child + ch,
+    random = ~ 1 | persons,
+    zi_fixed = ~ child + ch,
+    data = d,
+    family = GLMMadaptive::zi.poisson()
+  )
+  tidy_out <- function(x) {
+    x <- as.data.frame(x)
+    x[order(x$x, as.character(x$group)), c("predicted", "conf.low", "conf.high")]
+  }
+  for (fun in list(ggpredict, ggemmeans)) {
+    set.seed(1)
+    out_f <- tidy_out(suppressMessages(
+      fun(m_f, c("child [0, 1]", "f"), type = "zero_inflated", nsim = 5000, verbose = FALSE)
+    ))
+    set.seed(1)
+    out_c <- tidy_out(suppressMessages(
+      fun(m_c, c("child [0, 1]", "ch"), type = "zero_inflated", nsim = 5000, verbose = FALSE)
+    ))
+    expect_equal(out_c, out_f, tolerance = 0.02, ignore_attr = TRUE)
+  }
+})

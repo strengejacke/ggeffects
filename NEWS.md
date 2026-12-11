@@ -21,6 +21,13 @@
   factors whose levels `terms` listed in another order (like
   `"mined [no, yes]"`). The simulation now uses the level order of the model.
 
+* Confidence intervals and predictions for character predictors were attached
+  to the wrong levels for *zeroinfl*, *hurdle* and *MixMod* models with
+  `type = "zero_inflated"`, for *zeroinfl* and *hurdle* models with
+  `type = "fixed"` or `type = "zi_prob"`, and for `ggpredict()` and `ggemmeans()`
+  of models with a robust `vcov`. The model matrix now uses the sorted levels
+  of the character variable, like the fitted model.
+
 * `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
   no longer fails with "logical subscript too long" when testing categorical
   focal terms (#668).
