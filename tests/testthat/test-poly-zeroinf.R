@@ -100,6 +100,53 @@ test_that("ggpredict, glmmTMB", {
   expect_identical(ncol(pr), 7L)
 })
 
+test_that("ggpredict, glmmTMB, zero-inflated predictions with focal values in non-ascending order", {
+  data(Salamanders, package = "glmmTMB")
+  d <- Salamanders
+  set.seed(2)
+  d$xn <- factor(sample(c(2, 5, 10), nrow(d), replace = TRUE))
+  m <- glmmTMB::glmmTMB(
+    count ~ xn + (1 | site),
+    ziformula = ~xn,
+    family = stats::poisson(),
+    data = d
+  )
+  expected <- stats::predict(
+    m,
+    newdata = data.frame(xn = factor(c(2, 5, 10)), site = NA),
+    type = "response",
+    re.form = NA
+  )
+  set.seed(1)
+  out <- as.data.frame(suppressMessages(
+    ggpredict(m, "xn [10, 5, 2]", type = "zero_inflated", verbose = FALSE)
+  ))
+  out <- out[order(as.numeric(as.character(out$x))), ]
+  expect_equal(out$predicted, as.vector(expected), tolerance = 1e-4)
+  expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
+
+  # numeric focal term
+  m <- glmmTMB::glmmTMB(
+    count ~ cover + (1 | site),
+    ziformula = ~cover,
+    family = stats::poisson(),
+    data = d
+  )
+  expected <- stats::predict(
+    m,
+    newdata = data.frame(cover = c(-1, 0, 1), site = NA),
+    type = "response",
+    re.form = NA
+  )
+  set.seed(1)
+  out <- as.data.frame(suppressMessages(
+    ggpredict(m, "cover [1, -1, 0]", type = "zero_inflated", verbose = FALSE)
+  ))
+  out <- out[order(out$x), ]
+  expect_equal(out$predicted, as.vector(expected), tolerance = 1e-4)
+  expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
+})
+
 test_that("ggpredict, glmmTMB, zero-inflated CI with spline term held constant", {
   # https://github.com/strengejacke/ggeffects/issues/240
   set.seed(240)
@@ -130,31 +177,5 @@ test_that("ggpredict, glmmTMB, zero-inflated CI with spline term held constant",
   ))
   expect_true(all(c("conf.low", "conf.high") %in% colnames(as.data.frame(out))))
   expect_false(anyNA(out$conf.low))
-  expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
-})
-
-test_that("ggpredict, glmmTMB, zero-inflated predictions with reordered numeric factor levels", {
-  data(Salamanders, package = "glmmTMB")
-  d <- Salamanders
-  set.seed(2)
-  d$xn <- factor(sample(c(2, 5, 10), nrow(d), replace = TRUE))
-  m <- glmmTMB::glmmTMB(
-    count ~ xn + (1 | site),
-    ziformula = ~xn,
-    family = stats::poisson(),
-    data = d
-  )
-  expected <- stats::predict(
-    m,
-    newdata = data.frame(xn = factor(c(2, 5, 10)), site = NA),
-    type = "response",
-    re.form = NA
-  )
-  set.seed(1)
-  out <- as.data.frame(suppressMessages(
-    ggpredict(m, "xn [10, 5, 2]", type = "zero_inflated", verbose = FALSE)
-  ))
-  out <- out[order(as.numeric(as.character(out$x))), ]
-  expect_equal(out$predicted, as.vector(expected), tolerance = 1e-4)
   expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
 })

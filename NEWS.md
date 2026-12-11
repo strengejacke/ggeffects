@@ -9,11 +9,6 @@
 
 ## Bug fixes
 
-* `ggpredict(type = "zero_inflated")` and `ggemmeans(type = "zero_inflated")`
-  returned predicted values attached to the wrong levels of a factor when
-  `terms` listed the levels in another order than the sorted levels, for
-  example `"xn [10, 5, 2]"` for a factor with levels 2, 5 and 10.
-
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
@@ -41,6 +36,12 @@
 * `ggpredict()` with `type = "zero_inflated"` for `glmmTMB` models returns
   confidence intervals when a factor or character predictor is held at a
   single level via `condition` (#231).
+
+* `ggpredict()` and `ggemmeans()` with `type = "zero_inflated"` attached the
+  predicted values to the wrong rows, and centered the confidence intervals on
+  these values, when `terms` listed numeric values or the levels of a factor
+  with numeric levels in non-ascending order, for example `"cover [1, -1, 0]"`
+  or `"xn [10, 5, 2]"`.
 
 * Plot colors supplied for each numeric prediction group are preserved when
   `show_data = TRUE` (#404).
