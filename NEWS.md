@@ -37,6 +37,12 @@
   confidence intervals when a factor or character predictor is held at a
   single level via `condition` (#231).
 
+* `ggpredict()` and `ggemmeans()` with `type = "zero_inflated"` attached the
+  predicted values to the wrong rows, and centered the confidence intervals on
+  these values, when `terms` listed numeric values or the levels of a factor
+  with numeric levels in non-ascending order, for example `"cover [1, -1, 0]"`
+  or `"xn [10, 5, 2]"`.
+
 * Plot colors supplied for each numeric prediction group are preserved when
   `show_data = TRUE` (#404).
 
