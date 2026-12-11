@@ -26,6 +26,8 @@
   std_erros <- attributes(object)$standard_error
   dof <- attributes(object)$df
   condition <- attributes(object)$condition
+  back_transform <- isTRUE(attributes(object)$back_transform)
+  untransformed_predictions <- attributes(object)$untransformed_predictions
   is_latent <- isTRUE(attr(object, "latent", exact = TRUE)) ||
     !is.null(attributes(object)$latent_thresholds)
 
@@ -123,6 +125,16 @@
   } else {
     # for linear models, we don't need adjustment of standard errors
     vcov_matrix <- NULL
+    # ...unless the response was back-transformed, then predictions are on the
+    # response scale, while standard errors are still on the transformed scale
+    if (back_transform) {
+      predictions$std.error <- .se_back_transformed(
+        object,
+        predictions$predicted,
+        untransformed_predictions,
+        predictions$std.error
+      )
+    }
   }
 
   # check for valid by-variable
@@ -414,4 +426,35 @@
   out$statistic <- out$Contrast / out$std.error
   out$p.value <- 2 * stats::pt(abs(out$statistic), df = df, lower.tail = FALSE)
   out
+}
+
+
+# delta method: standard errors of back-transformed predictions are the
+# standard errors on the transformed scale, multiplied by the derivative of
+# the back-transformation (as done by `.back_transform_response()`) at the
+# untransformed predictions
+.se_back_transformed <- function(model, predicted, untransformed, std_error) {
+  if (is.null(std_error) || is.null(untransformed) || length(untransformed) != length(predicted)) {
+    return(std_error)
+  }
+  back_transform <- function(x) {
+    .back_transform_response(
+      model,
+      data.frame(predicted = x),
+      back_transform = TRUE,
+      verbose = FALSE
+    )$predicted
+  }
+  # skip if predictions were not back-transformed, or if they do not match
+  # the stored untransformed predictions
+  not_transformed <- isTRUE(all.equal(untransformed, predicted))
+  if (not_transformed || !isTRUE(all.equal(back_transform(untransformed), predicted))) {
+    return(std_error)
+  }
+  h <- 1e-6 * pmax(1, abs(untransformed))
+  derivative <- (back_transform(untransformed + h) - back_transform(untransformed - h)) / (2 * h)
+  if (anyNA(derivative)) {
+    return(std_error)
+  }
+  abs(derivative) * std_error
 }

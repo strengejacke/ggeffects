@@ -31,15 +31,15 @@
 
   prediction_data <- prediction_data[!is.na(prediction_data$sort__id), , drop = FALSE]
 
-  prediction_data <- cbind(
-    stats::aggregate(
-      prediction_data[c("predicted", "conf.low", "conf.high", "std.error")],
-      by = prediction_data[clean_terms],
-      FUN = mean,
-      na.rm = TRUE
-    ),
-    id = prediction_data$sort__id
+  # "aggregate()" sorts the rows by the levels of the focal terms, which may
+  # differ from the order of the merged rows, so the ID is aggregated as well
+  prediction_data <- stats::aggregate(
+    prediction_data[c("predicted", "conf.low", "conf.high", "std.error", "sort__id")],
+    by = prediction_data[clean_terms],
+    FUN = mean,
+    na.rm = TRUE
   )
+  colnames(prediction_data)[colnames(prediction_data) == "sort__id"] <- "id"
 
   rownames(prediction_data) <- NULL
 

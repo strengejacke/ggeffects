@@ -9,6 +9,11 @@
 
 ## Bug fixes
 
+* `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
+  otherwise transformed) response used standard errors on the transformed scale
+  for contrasts on the back-transformed scale. Confidence intervals and p-values
+  now use standard errors from the delta method (#594).
+
 * `ggpredict(type = "zero_inflated")` for *glmmTMB* models dropped the confidence
   intervals when a spline term like `ns()` or `bs()` was held constant. The
   simulation now builds the model matrix from the terms stored in the model, so
@@ -54,6 +59,12 @@
 * `ggpredict()` with `type = "zero_inflated"` for `glmmTMB` models returns
   confidence intervals when a factor or character predictor is held at a
   single level via `condition` (#231).
+
+* `ggpredict()` and `ggemmeans()` with `type = "zero_inflated"` attached the
+  predicted values to the wrong rows, and centered the confidence intervals on
+  these values, when `terms` listed numeric values or the levels of a factor
+  with numeric levels in non-ascending order, for example `"cover [1, -1, 0]"`
+  or `"xn [10, 5, 2]"`.
 
 * Plot colors supplied for each numeric prediction group are preserved when
   `show_data = TRUE` (#404).
