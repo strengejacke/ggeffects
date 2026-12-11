@@ -31,11 +31,11 @@
   `terms` listed the levels in another order or without the reference level
   (like `"x [c, b]"`). Confidence intervals were wrong or missing, for example
   with `vcov` or `interval = "prediction"`, for *lme*, *gls*, *polr* and
-  *zeroinfl* models, and in `vcov()` and `test_predictions(engine = "ggeffects")`.
-  *polr* models with character focal terms failed. The model matrix now uses
-  the levels of the fitted model. This also fixes `type = "zero_inflated"` for
-  *zeroinfl* and *hurdle* models, and predictions of *lme* and *glmmPQL* models
-  with two character focal terms.
+  *zeroinfl* models, and in `vcov()` and
+  `test_predictions(engine = "ggeffects")`. *polr* models with character focal
+  terms failed. The model matrix now uses the levels of the fitted model. This
+  also fixes `type = "zero_inflated"` for *zeroinfl* and *hurdle* models, and
+  predictions of *lme* and *glmmPQL* models with two character focal terms.
 
 * `ggpredict()` with `vcov` attached the standard errors to the wrong rows when
   there was more than one focal term, for *glm*, *brglm*, *bayesglm*, *glmRob*,
