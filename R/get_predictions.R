@@ -270,7 +270,8 @@ get_predictions.default <- function(model,
         interval = interval
       )
       if (.check_returned_se(se.pred)) {
-        fitfram <- se.pred$prediction_data
+        # standard errors are in the row order of the sorted data grid
+        data_grid <- se.pred$prediction_data
         se.fit <- se.pred$se.fit
         se <- TRUE
       } else {

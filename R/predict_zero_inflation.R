@@ -31,15 +31,15 @@
 
   prediction_data <- prediction_data[!is.na(prediction_data$sort__id), , drop = FALSE]
 
-  prediction_data <- cbind(
-    stats::aggregate(
-      prediction_data[c("predicted", "conf.low", "conf.high", "std.error")],
-      by = prediction_data[clean_terms],
-      FUN = mean,
-      na.rm = TRUE
-    ),
-    id = prediction_data$sort__id
+  # "aggregate()" sorts the rows by the levels of the focal terms, which may
+  # differ from the order of the merged rows, so the ID is aggregated as well
+  prediction_data <- stats::aggregate(
+    prediction_data[c("predicted", "conf.low", "conf.high", "std.error", "sort__id")],
+    by = prediction_data[clean_terms],
+    FUN = mean,
+    na.rm = TRUE
   )
+  colnames(prediction_data)[colnames(prediction_data) == "sort__id"] <- "id"
 
   rownames(prediction_data) <- NULL
 
@@ -145,7 +145,9 @@
       }
 
       # factors that are held constant (e.g. via `condition`) have only one
-      # level in the data grid, which breaks `model.matrix()`. Restore all levels.
+      # level in the data grid, which breaks `model.matrix()`. Character
+      # predictors keep their order of appearance in the data grid, which gives
+      # columns that do not match the coefficients. Restore the model's levels.
       newdata <- .restore_factor_levels(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
 
       # ordered factors must keep their (polynomial) contrasts, else
@@ -283,6 +285,10 @@
 
       newdata <- .restore_ordered_factors(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
 
+      # character predictors keep their order of appearance in the data grid,
+      # which gives columns that do not match the coefficients
+      newdata <- .restore_factor_levels(newdata, insight::get_data(model, source = "frame", verbose = FALSE))
+
       x.cond <- stats::model.matrix(condformula, model = "count", data = newdata)
       beta.cond <- stats::coef(model, model = "count")
 
@@ -320,7 +326,9 @@
     # `model.matrix()` converts character vectors into factors
     if (is.factor(model_frame[[i]]) || is.character(model_frame[[i]])) {
       model_levels <- levels(as.factor(model_frame[[i]]))
-      if (nlevels(as.factor(newdata[[i]])) < length(model_levels)) {
+      grid_levels <- levels(as.factor(newdata[[i]]))
+      # restore if levels are missing or in a different order than in the model
+      if (all(grid_levels %in% model_levels) && !identical(grid_levels, model_levels)) {
         newdata[[i]] <- factor(
           as.character(newdata[[i]]),
           levels = model_levels,

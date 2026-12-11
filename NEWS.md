@@ -21,6 +21,30 @@
   centering of the fitted model. Confidence intervals for models with such
   terms change (#240).
 
+* `ggpredict(type = "zero_inflated")` for *glmmTMB* models attached the
+  confidence intervals to the wrong levels of character predictors, and of
+  factors whose levels `terms` listed in another order (like
+  `"mined [no, yes]"`). The simulation now uses the level order of the model.
+
+* Standard errors from the variance-covariance matrix used the wrong columns of
+  the model matrix for character focal terms, and for factor focal terms when
+  `terms` listed the levels in another order or without the reference level
+  (like `"x [c, b]"`). Confidence intervals were wrong or missing, for example
+  with `vcov` or `interval = "prediction"`, for *lme*, *gls*, *polr* and
+  *zeroinfl* models, and in `vcov()` and
+  `test_predictions(engine = "ggeffects")`. *polr* models with character focal
+  terms failed. The model matrix now uses the levels of the fitted model. This
+  also fixes `type = "zero_inflated"` for *zeroinfl* and *hurdle* models, and
+  predictions of *lme* and *glmmPQL* models with two character focal terms.
+
+* `ggpredict()` with `vcov` attached the standard errors to the wrong rows when
+  there was more than one focal term, for *glm*, *brglm*, *bayesglm*, *glmRob*,
+  *speedglm*, *svyglm.nb* and *averaging* models.
+
+* Standard errors of *zeroinfl* and *hurdle* models were zero or missing when a
+  character predictor was held constant, or when the count model had an offset
+  and an interaction term.
+
 * `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
   no longer fails with "logical subscript too long" when testing categorical
   focal terms (#668).
@@ -36,6 +60,12 @@
 * `ggpredict()` with `type = "zero_inflated"` for `glmmTMB` models returns
   confidence intervals when a factor or character predictor is held at a
   single level via `condition` (#231).
+
+* `ggpredict()` and `ggemmeans()` with `type = "zero_inflated"` attached the
+  predicted values to the wrong rows, and centered the confidence intervals on
+  these values, when `terms` listed numeric values or the levels of a factor
+  with numeric levels in non-ascending order, for example `"cover [1, -1, 0]"`
+  or `"xn [10, 5, 2]"`.
 
 * Plot colors supplied for each numeric prediction group are preserved when
   `show_data = TRUE` (#404).

@@ -100,6 +100,53 @@ test_that("ggpredict, glmmTMB", {
   expect_identical(ncol(pr), 7L)
 })
 
+test_that("ggpredict, glmmTMB, zero-inflated predictions with focal values in non-ascending order", {
+  data(Salamanders, package = "glmmTMB")
+  d <- Salamanders
+  set.seed(2)
+  d$xn <- factor(sample(c(2, 5, 10), nrow(d), replace = TRUE))
+  m <- glmmTMB::glmmTMB(
+    count ~ xn + (1 | site),
+    ziformula = ~xn,
+    family = stats::poisson(),
+    data = d
+  )
+  expected <- stats::predict(
+    m,
+    newdata = data.frame(xn = factor(c(2, 5, 10)), site = NA),
+    type = "response",
+    re.form = NA
+  )
+  set.seed(1)
+  out <- as.data.frame(suppressMessages(
+    ggpredict(m, "xn [10, 5, 2]", type = "zero_inflated", verbose = FALSE)
+  ))
+  out <- out[order(as.numeric(as.character(out$x))), ]
+  expect_equal(out$predicted, as.vector(expected), tolerance = 1e-4)
+  expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
+
+  # numeric focal term
+  m <- glmmTMB::glmmTMB(
+    count ~ cover + (1 | site),
+    ziformula = ~cover,
+    family = stats::poisson(),
+    data = d
+  )
+  expected <- stats::predict(
+    m,
+    newdata = data.frame(cover = c(-1, 0, 1), site = NA),
+    type = "response",
+    re.form = NA
+  )
+  set.seed(1)
+  out <- as.data.frame(suppressMessages(
+    ggpredict(m, "cover [1, -1, 0]", type = "zero_inflated", verbose = FALSE)
+  ))
+  out <- out[order(out$x), ]
+  expect_equal(out$predicted, as.vector(expected), tolerance = 1e-4)
+  expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
+})
+
 test_that("ggpredict, glmmTMB, zero-inflated CI with spline term held constant", {
   # https://github.com/strengejacke/ggeffects/issues/240
   set.seed(240)
@@ -131,4 +178,45 @@ test_that("ggpredict, glmmTMB, zero-inflated CI with spline term held constant",
   expect_true(all(c("conf.low", "conf.high") %in% colnames(as.data.frame(out))))
   expect_false(anyNA(out$conf.low))
   expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
+})
+
+test_that("ggpredict, glmmTMB, zero-inflated CI with character predictor", {
+  # character predictors are sorted by `model.matrix()`, the data grid keeps
+  # the order of appearance ("yes" before "no")
+  data(Salamanders, package = "glmmTMB")
+  d <- Salamanders
+  d$mined_chr <- as.character(d$mined)
+  m_fct <- glmmTMB::glmmTMB(
+    count ~ mined + (1 | site),
+    ziformula = ~mined,
+    family = glmmTMB::truncated_poisson(),
+    data = d
+  )
+  m_chr <- glmmTMB::glmmTMB(
+    count ~ mined_chr + (1 | site),
+    ziformula = ~mined_chr,
+    family = glmmTMB::truncated_poisson(),
+    data = d
+  )
+  set.seed(1)
+  out_fct <- as.data.frame(suppressMessages(
+    ggpredict(m_fct, "mined", type = "zero_inflated", verbose = FALSE)
+  ))
+  set.seed(1)
+  out_chr <- as.data.frame(suppressMessages(
+    ggpredict(m_chr, "mined_chr", type = "zero_inflated", verbose = FALSE)
+  ))
+  out_fct <- out_fct[order(as.character(out_fct$x)), ]
+  out_chr <- out_chr[order(as.character(out_chr$x)), ]
+  expect_equal(out_chr$predicted, out_fct$predicted, tolerance = 1e-3)
+  expect_equal(out_chr$conf.low, out_fct$conf.low, tolerance = 0.1)
+  expect_equal(out_chr$conf.high, out_fct$conf.high, tolerance = 0.1)
+  # factor levels in `terms` in another order than in the model
+  set.seed(1)
+  out_rev <- as.data.frame(suppressMessages(
+    ggpredict(m_fct, "mined [no, yes]", type = "zero_inflated", verbose = FALSE)
+  ))
+  out_rev <- out_rev[order(as.character(out_rev$x)), ]
+  expect_equal(out_rev$conf.low, out_fct$conf.low, tolerance = 1e-6)
+  expect_equal(out_rev$conf.high, out_fct$conf.high, tolerance = 1e-6)
 })

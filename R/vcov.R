@@ -158,6 +158,12 @@ vcov.ggeffects <- function(object,
   # get variance-covariance matrix
   vcm <- .get_variance_covariance_matrix(model, vcov, vcov_args)
 
+  # coefficients of the count model of pscl models have a "count_" prefix,
+  # columns of the model matrix have not. Remove it, so columns can be matched
+  if (inherits(model, c("zeroinfl", "hurdle"))) {
+    dimnames(vcm) <- lapply(dimnames(vcm), function(i) sub("^count_", "", i))
+  }
+
   model_terms <- tryCatch(
     stats::terms(model),
     error = function(e) insight::find_formula(model, verbose = FALSE)$conditional
@@ -235,6 +241,12 @@ vcov.ggeffects <- function(object,
     keep_vcov_cols <- intersect(keep_vcov_cols, colnames(vcm))
     vcm <- vcm[keep_vcov_cols, keep_vcov_cols, drop = FALSE]
   }
+
+  # character focal terms are converted to factors with the levels in order of
+  # appearance in the data grid. The columns of the model matrix would then not
+  # match the coefficients, so restore the levels of the model data
+  focal_terms <- intersect(original_terms, colnames(newdata))
+  newdata[focal_terms] <- .restore_factor_levels(newdata[focal_terms], model_frame)
 
   # sanity check - if "scale()" was used in formula, and that variable is
   # held constant, then scale() will return NA and no SEs are returned.

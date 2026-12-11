@@ -123,6 +123,37 @@ test_that("robust SE with held-constant character predictor and poly()", {
   }
 })
 
+test_that("robust SE for character predictors, factor levels in terms and two focal terms", {
+  # the data grid stores levels in order of appearance ("b" before "a") or in
+  # the order given in `terms`, the fitted model uses sorted levels
+  set.seed(123)
+  d <- data.frame(x = c("b", "c", sample(c("a", "b", "c"), 298, replace = TRUE)), z = rnorm(300))
+  d$y <- c(a = 0, b = 1, c = -1)[d$x] + d$z + rnorm(300)
+  d$yb <- rbinom(300, 1, stats::plogis(c(a = 0, b = 1, c = -1)[d$x] + 0.5 * d$z))
+  d$xf <- factor(d$x)
+  se_hc3 <- function(model, newdata) {
+    tt <- stats::delete.response(stats::terms(model))
+    X <- stats::model.matrix(tt, stats::model.frame(tt, newdata, xlev = model$xlevels))
+    sqrt(rowSums((X %*% sandwich::vcovHC(model, type = "HC3")) * X))
+  }
+  m_chr <- lm(y ~ x + z, data = d)
+  m_fct <- lm(y ~ xf + z, data = d)
+  out <- predict_response(m_chr, "x", vcov = "HC3", verbose = FALSE)
+  expected <- se_hc3(m_chr, data.frame(x = out$x, z = mean(d$z)))
+  expect_equal(out$std.error, expected, tolerance = 1e-6, ignore_attr = TRUE)
+  for (focal in c("xf [c, b, a]", "xf [b, c]")) {
+    out <- predict_response(m_fct, focal, vcov = "HC3", verbose = FALSE)
+    expected <- se_hc3(m_fct, data.frame(xf = out$x, z = mean(d$z)))
+    expect_equal(out$std.error, expected, tolerance = 1e-6, ignore_attr = TRUE)
+  }
+  # glm, standard errors are sorted like the rows of the data grid
+  m_glm <- glm(yb ~ xf + z, data = d, family = binomial())
+  out <- predict_response(m_glm, c("xf", "z [-1, 1]"), vcov = "HC3", verbose = FALSE)
+  z_values <- as.numeric(as.character(out$group))
+  expected <- se_hc3(m_glm, data.frame(xf = out$x, z = z_values))
+  expect_equal(out$std.error, expected, tolerance = 1e-6, ignore_attr = TRUE)
+})
+
 
 skip_if_not_installed("marginaleffects")
 

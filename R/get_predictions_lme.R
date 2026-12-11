@@ -34,10 +34,17 @@ get_predictions.lme <- function(model,
     pr.type <- "response"
   }
 
+  # character predictors are factors with levels in order of appearance in the
+  # data grid, `predict()` needs the sorted levels of the fitted model
+  newdata <- .restore_factor_levels(
+    data_grid,
+    .safe(insight::get_data(model, source = "frame", verbose = FALSE))
+  )
+
   prdat <- tryCatch(
     suppressWarnings(stats::predict(
       model,
-      newdata = data_grid,
+      newdata = newdata,
       type = pr.type,
       level = 0, # always population level, see #267
       ...
