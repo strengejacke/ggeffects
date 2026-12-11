@@ -5,7 +5,14 @@
 \alias{vcov.ggeffects}
 \title{Calculate variance-covariance matrix for adjusted predictions}
 \usage{
-\method{vcov}{ggeffects}(object, vcov = NULL, vcov_args = NULL, verbose = TRUE, ...)
+\method{vcov}{ggeffects}(
+  object,
+  vcov = NULL,
+  vcov_args = NULL,
+  verbose = TRUE,
+  ...,
+  diagonal = FALSE
+)
 }
 \arguments{
 \item{object}{An object of class \code{"ggeffects"}, as returned by \code{predict_response()}.}
@@ -50,9 +57,13 @@ documentation in the \strong{sandwich} or \strong{clubSandwich} package.}
 \item{verbose}{Toggle messages or warnings.}
 
 \item{...}{Currently not used.}
+
+\item{diagonal}{Logical. If \code{TRUE}, return only the prediction variances
+as a vector without forming the full covariance matrix.}
 }
 \value{
 The variance-covariance matrix for the predicted values from \code{object}.
+With \code{diagonal = TRUE}, returns the diagonal as a numeric vector.
 }
 \description{
 Returns the variance-covariance matrix for the predicted values from \code{object}.
@@ -73,7 +84,7 @@ result <- predict_response(model, c("c12hour [meansd]", "c161sex"))
 vcov(result)
 
 # compare standard errors
-sqrt(diag(vcov(result)))
+sqrt(vcov(result, diagonal = TRUE))
 as.data.frame(result)
 
 # only two predicted values, no further terms

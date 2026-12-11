@@ -5,9 +5,12 @@
 #'
 #' @param object An object of class `"ggeffects"`, as returned by `predict_response()`.
 #' @param ... Currently not used.
+#' @param diagonal Logical. If `TRUE`, return only the prediction variances
+#'   as a vector without forming the full covariance matrix.
 #' @inheritParams predict_response
 #'
 #' @return The variance-covariance matrix for the predicted values from `object`.
+#'   With `diagonal = TRUE`, returns the diagonal as a numeric vector.
 #'
 #' @details The returned matrix has as many rows (and columns) as possible combinations
 #'   of predicted values from the `predict_response()` call. For example, if there
@@ -24,7 +27,7 @@
 #' vcov(result)
 #'
 #' # compare standard errors
-#' sqrt(diag(vcov(result)))
+#' sqrt(vcov(result, diagonal = TRUE))
 #' as.data.frame(result)
 #'
 #' # only two predicted values, no further terms
@@ -42,7 +45,8 @@ vcov.ggeffects <- function(object,
                            vcov = NULL,
                            vcov_args = NULL,
                            verbose = TRUE,
-                           ...) {
+                           ...,
+                           diagonal = FALSE) {
   model <- .get_model_object(object)
 
   if (is.null(model)) {
@@ -132,7 +136,7 @@ vcov.ggeffects <- function(object,
   tryCatch(
     .vcov_helper(
       model, model_frame, newdata, vcov = vcov, vcov_args = vcov_args,
-      original_terms = original_terms, full.vcov = TRUE, verbose = verbose
+      original_terms = original_terms, full.vcov = !diagonal, verbose = verbose
     ),
     error = function(e) {
       if (verbose) {
