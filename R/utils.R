@@ -504,3 +504,17 @@ is.gamm4 <- function(x) {
   }
   ifnotfound
 }
+
+
+# the response of Dirichlet models is a matrix, which `find_response()` splits
+# into its columns. We want the name of the matrix.
+.find_response_name <- function(model) {
+  response_name <- insight::find_response(model)
+  if (inherits(model, "DirichletRegModel")) {
+    response_name <- .safe(
+      insight::safe_deparse(insight::find_formula(model, verbose = FALSE)$conditional[[2]]),
+      response_name
+    )
+  }
+  response_name
+}
