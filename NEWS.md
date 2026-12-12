@@ -9,6 +9,11 @@
 
 ## Bug fixes
 
+* `ggpredict()` for *glmerMod* models used the standard errors from
+  `predict(se.fit = TRUE)`, which ignore the uncertainty of the variance
+  components. Confidence intervals were too narrow compared to *glmmTMB* and
+  *emmeans*. Standard errors are now computed from `vcov()` (#681).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
