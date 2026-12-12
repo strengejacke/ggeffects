@@ -369,7 +369,14 @@ ggemmeans <- function(
   } else if (inherits(model, c("gls", "lme"))) {
     "auto"
   } else if (inherits(model, "MCMCglmm") && isTRUE(model_info$is_multinomial)) {
-    "response"
+    # emmeans returns the linear predictor for MCMCglmm models. insight
+    # classifies binary `family = "categorical"` as multinomial. For a binary
+    # response, we back-transform the linear predictor (#130)
+    if (insight::n_unique(insight::get_response(model, verbose = FALSE)) == 2L) {
+      "link"
+    } else {
+      "response"
+    }
   } else if (
     !is.null(model_info) &&
       (model_info$is_ordinal ||
