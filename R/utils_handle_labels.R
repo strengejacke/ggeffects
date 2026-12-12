@@ -115,7 +115,7 @@
                                         at_list = NULL,
                                         averaged_predictions = FALSE) {
   # Retrieve response for automatic title
-  resp.col <- insight::find_response(model)
+  resp.col <- .find_response_name(model)
 
   # check for family, and set appropriate scale-title
   # if we have transformation through effects-package,

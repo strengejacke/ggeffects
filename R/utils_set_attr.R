@@ -52,7 +52,7 @@
   attr(data, "condition") <- condition
   attr(data, "ci_level") <- ci_level
   attr(data, "type") <- type
-  attr(data, "response.name") <- insight::find_response(model)
+  attr(data, "response.name") <- .find_response_name(model)
   attr(data, "back_transform") <- back_transform
   attr(data, "response_transform") <- response_transform
   attr(data, "untransformed_predictions") <- untransformed_predictions

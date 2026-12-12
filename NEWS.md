@@ -2,6 +2,8 @@
 
 ## New features
 
+* `ggpredict()` supports `DirichletReg::DirichReg()` models (common and alternative parametrization). It returns the expected proportion of each response category in the `response.level` column. Confidence intervals are percentile intervals of predictions simulated from the multivariate normal distribution of the coefficients. The number of simulations is set with `nsim` (default 1000) (#653).
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
