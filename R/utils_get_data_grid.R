@@ -388,6 +388,15 @@
   } else {
     # adjust constant values, use all factor levels
     re.grp <- insight::find_random(model, split_nested = TRUE, flatten = TRUE)
+    # fixed effects of fixest models are not part of the model matrix, and not
+    # of the vcov. Crossing the grid with all their levels grows it by a
+    # factor of n_levels_1 * n_levels_2 * ..., which exhausts memory (#604).
+    if (inherits(model, "fixest")) {
+      re.grp <- c(re.grp, setdiff(
+        model_predictors,
+        all.vars(stats::delete.response(stats::terms(model)))
+      ))
+    }
     # if factors should not be held constant (needed when computing
     # std.error for merMod objects), we need all factor levels,
     # and not just the typical value

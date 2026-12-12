@@ -121,3 +121,36 @@ test_that("fixest, numeric cluster variable works", {
   expect_length(out$conf.low, length(out$predicted))
   expect_false(anyNA(out$conf.low))
 })
+
+test_that("fixest, SEs do not expand the grid over fixed effect levels (#604)", {
+  fixest::setFixest_nthreads(1)
+  set.seed(123)
+  n <- 600
+  d <- data.frame(
+    id = sample(sprintf("i%03d", 1:100), n, replace = TRUE),
+    tm = sample(1:30, n, replace = TRUE),
+    iv = runif(n)
+  )
+  d$dv <- d$iv - d$iv^2 + rnorm(n)
+  m <- fixest::feols(dv ~ iv + I(iv^2) | id + tm, data = d)
+
+  # the grid for SEs has one row per focal value, not per combination with
+  # all levels of the fixed effects
+  grid <- ggeffects:::.data_grid(
+    m,
+    ggeffects:::.get_model_data(m),
+    "iv [all]",
+    typical = "mean",
+    factor_adjustment = FALSE,
+    show_pretty_message = FALSE,
+    verbose = FALSE
+  )
+  expect_identical(nrow(grid), nrow(new_data(m, "iv [all]")))
+
+  # SEs equal sqrt(diag(X V X')) of the non-fixed-effects coefficients
+  pr <- ggpredict(m, "iv [0.2, 0.5, 0.8]", verbose = FALSE)
+  x <- cbind(c(0.2, 0.5, 0.8), c(0.2, 0.5, 0.8)^2)
+  se <- sqrt(diag(x %*% stats::vcov(m) %*% t(x)))
+  expect_equal(pr$std.error, se, tolerance = 1e-4, ignore_attr = TRUE)
+  expect_equal(pr$conf.low, pr$predicted - stats::qnorm(0.975) * se, tolerance = 1e-2, ignore_attr = TRUE)
+})
