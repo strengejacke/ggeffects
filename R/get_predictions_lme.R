@@ -53,17 +53,22 @@ get_predictions.lme <- function(model,
 
   # did user request standard errors? if yes, compute CI
   if (se) {
-    se.pred <- .standard_error_predictions(
-      model = model,
-      prediction_data = data_grid,
-      typical = typical,
-      terms = terms,
-      type = type,
-      vcov = vcov,
-      vcov_args = vcov_args,
-      condition = condition,
-      interval = interval
-    )
+    if (inherits(model, "nlme") && !identical(interval, "prediction")) {
+      # non-linear models have no model matrix, so we use the delta method
+      se.pred <- .standard_error_nlme(model, data_grid, vcov, vcov_args)
+    } else {
+      se.pred <- .standard_error_predictions(
+        model = model,
+        prediction_data = data_grid,
+        typical = typical,
+        terms = terms,
+        type = type,
+        vcov = vcov,
+        vcov_args = vcov_args,
+        condition = condition,
+        interval = interval
+      )
+    }
 
     if (.check_returned_se(se.pred)) {
       se.fit <- se.pred$se.fit
@@ -127,6 +132,35 @@ get_predictions.plm <- get_predictions.lme
   })
   if (is.null(out)) {
     stop(error)
+  }
+  out
+}
+
+
+# delta-method standard errors for population-level predictions of nlme models.
+# The jacobian of the predictions with respect to the fixed effects is computed
+# with central differences.
+.standard_error_nlme <- function(model, data_grid, vcov = NULL, vcov_args = NULL) {
+  out <- .safe({
+    fixed_effects <- nlme::fixef(model)
+    vc <- insight::get_varcov(model, vcov = vcov, vcov_args = vcov_args)
+    predict_fixed <- function(b) {
+      m <- model
+      m$coefficients$fixed[] <- b
+      as.vector(suppressWarnings(stats::predict(m, newdata = data_grid, level = 0)))
+    }
+    jac <- vapply(seq_along(fixed_effects), function(i) {
+      h <- 1e-5 * max(abs(fixed_effects[i]), 1)
+      up <- down <- fixed_effects
+      up[i] <- up[i] + h
+      down[i] <- down[i] - h
+      (predict_fixed(up) - predict_fixed(down)) / (2 * h)
+    }, numeric(nrow(data_grid)))
+    jac <- matrix(jac, nrow = nrow(data_grid))
+    list(se.fit = sqrt(rowSums((jac %*% as.matrix(vc)) * jac)), prediction_data = data_grid)
+  })
+  if (!is.null(out)) {
+    attr(out, "prediction_interval") <- FALSE
   }
   out
 }
