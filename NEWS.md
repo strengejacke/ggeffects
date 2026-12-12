@@ -9,6 +9,11 @@
 
 ## Bug fixes
 
+* `ggemmeans()` for *MCMCglmm* models with binary (`family = "categorical"`)
+  or count responses returned predictions and intervals on the link scale,
+  labelled as probabilities or counts. Results are now on the response scale
+  (#130).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
