@@ -43,15 +43,42 @@ get_predictions.MCMCglmm <- function(model,
   # and fails when columns are constant (and thus collinear with the intercept),
   # as it happens for predictors that are held constant. In this case, we
   # retry with an augmented data grid and keep the original rows only.
+  # `predict.MCMCglmm()` marginalises over all random effects by default. For
+  # `type = "random"`, we condition on the random effect levels in `newdata`.
+  # This requires that the model was fitted with `pr = TRUE` and `saveZ = TRUE`.
+  if (identical(type, "random") && !("marginal" %in% names(predict_args))) {
+    predict_args["marginal"] <- list(NULL)
+  }
+
+  # `predict.MCMCglmm()` refits the model on `newdata` with one iteration. This
+  # fails (or crashes R, for MCMCglmm 2.36) when the G structure is singular,
+  # which happens when the grid has a single level of a random effect grouping
+  # variable. In this case, we append the model data to the grid. We keep the
+  # original rows only.
+  n_grid <- nrow(new_grid)
+  shared <- intersect(colnames(new_grid), colnames(model_frame))
+  with_data <- function(grid) {
+    rbind(grid[shared], model_frame[shared])
+  }
+  predict_rows <- function(grid) {
+    predict_args$newdata <- grid
+    do.call(stats::predict, predict_args)[seq_len(n_grid), , drop = FALSE]
+  }
+  grouping <- intersect(insight::find_random(model, flatten = TRUE), shared)
+  single_group <- any(vapply(grouping, function(i) insight::n_unique(new_grid[[i]]) < 2L, logical(1)))
+  first_grid <- if (single_group) with_data(new_grid) else new_grid
+
+  # `predict.MCMCglmm()` also fails when columns are constant (and thus
+  # collinear with the intercept), as it happens for predictors that are held
+  # constant. In this case, we retry with an augmented data grid.
   prdat <- tryCatch(
-    do.call(stats::predict, predict_args),
+    predict_rows(first_grid),
     error = function(e) {
       augmented_grid <- .augment_grid_MCMCglmm(new_grid, model, model_frame)
       if (is.null(augmented_grid)) {
         stop(e)
       }
-      predict_args$newdata <- augmented_grid
-      do.call(stats::predict, predict_args)[seq_len(nrow(new_grid)), , drop = FALSE]
+      predict_rows(if (single_group) with_data(augmented_grid) else augmented_grid)
     }
   )
 

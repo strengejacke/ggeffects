@@ -64,3 +64,31 @@ test_that("ggpredict, categorical focal term and constant covariate", {
   expect_false(anyNA(p$predicted))
   expect_false(anyNA(p$conf.low))
 })
+
+test_that("ggpredict, random slopes, type = 'random' (#165)", {
+  set.seed(123)
+  data(BTdata, package = "MCMCglmm")
+  m <- MCMCglmm::MCMCglmm(
+    tarsus ~ sex * hatchdate,
+    random = ~ us(1 + sex):animal + us(1 + hatchdate):animal,
+    data = BTdata,
+    verbose = FALSE,
+    nitt = 1300,
+    burnin = 300,
+    thin = 1,
+    pr = TRUE,
+    saveX = TRUE,
+    saveZ = TRUE
+  )
+  # random effects are used: predictions differ between animals
+  p <- suppressWarnings(ggpredict(m, c("sex", "animal"), type = "random", verbose = FALSE))
+  expect_gt(insight::n_unique(round(p$predicted[p$x == "Fem"], 4)), 1)
+  # fixed-effects predictions do not depend on the animal
+  p <- suppressWarnings(ggpredict(m, c("sex", "animal"), type = "fixed", verbose = FALSE))
+  expect_identical(insight::n_unique(round(p$predicted[p$x == "Fem"], 4)), 1L)
+  # single level of the grouping variable in the grid
+  p <- suppressWarnings(ggpredict(m, c("hatchdate", "sex"), verbose = FALSE))
+  expect_false(anyNA(p$predicted))
+  p <- suppressWarnings(ggpredict(m, c("hatchdate", "sex"), type = "random", verbose = FALSE))
+  expect_false(anyNA(p$predicted))
+})

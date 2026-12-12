@@ -9,6 +9,13 @@
 
 ## Bug fixes
 
+* `ggpredict(type = "random")` for *MCMCglmm* models ignored the random effects,
+  so all levels of a grouping variable got identical predictions. Predictions
+  now condition on the random effect levels (requires `pr = TRUE` and
+  `saveZ = TRUE`). `ggpredict()` also no longer fails with "ill-conditioned
+  G/R structure" when the data grid contains one level of the grouping variable
+  (#165).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
