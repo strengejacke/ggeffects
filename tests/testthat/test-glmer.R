@@ -49,6 +49,15 @@ withr::with_options(
 )
 
 
+# link-scale SEs of fixed effects predictions from vcov(), as in emmeans
+link_se <- function(model, newdata) {
+  tt <- stats::delete.response(stats::terms(lme4::nobars(stats::formula(model))))
+  xlev <- stats::.getXlevels(tt, stats::model.frame(model))
+  mf <- stats::model.frame(tt, newdata, xlev = xlev)
+  X <- stats::model.matrix(tt, mf, contrasts.arg = attr(lme4::getME(model, "X"), "contrasts"))
+  sqrt(diag(X %*% as.matrix(stats::vcov(model)) %*% t(X)))
+}
+
 test_that("ggpredict, lme4::glmer, conf int, validate against predict", {
   data(efc_test)
   fit <- lme4::glmer(
@@ -74,7 +83,7 @@ test_that("ggpredict, lme4::glmer, conf int, validate against predict", {
   )
   expect_equal(
     pr$conf.low,
-    plogis(pr2$fit - qt(0.975, Inf) * pr2$se.fit),
+    plogis(pr2$fit - qt(0.975, Inf) * link_se(fit, nd)),
     tolerance = 1e-3,
     ignore_attr = TRUE
   )
@@ -185,4 +194,27 @@ test_that("ggpredict, lme4::glmer, cbind", {
   p1 <- ggpredict(m1, "period")
   p2 <- ggemmeans(m1, "period")
   expect_equal(p1$predicted[1], p2$predicted[1], tolerance = 1e-3)
+})
+
+test_that("ggpredict, lme4::glmer, SE and CI include variance component uncertainty (#681)", {
+  skip_if_not_installed("glmmTMB")
+  data(cbpp, package = "lme4")
+  m <- lme4::glmer(
+    cbind(incidence, size - incidence) ~ period + (1 | herd),
+    data = cbpp, family = binomial
+  )
+  out <- ggpredict(m, "period", verbose = FALSE)
+  # link-scale SEs from vcov(), as used by emmeans
+  emm <- as.data.frame(emmeans::emmeans(m, ~period))
+  expect_equal(out$std.error, emm$SE, tolerance = 1e-3, ignore_attr = TRUE)
+  expect_equal(out$conf.low, stats::plogis(emm$asymp.LCL), tolerance = 1e-3, ignore_attr = TRUE)
+  expect_equal(out$conf.high, stats::plogis(emm$asymp.UCL), tolerance = 1e-3, ignore_attr = TRUE)
+  # same model in glmmTMB
+  m2 <- glmmTMB::glmmTMB(
+    cbind(incidence, size - incidence) ~ period + (1 | herd),
+    data = cbpp, family = binomial
+  )
+  out2 <- ggpredict(m2, "period", verbose = FALSE)
+  expect_equal(out$conf.low, out2$conf.low, tolerance = 2e-2, ignore_attr = TRUE)
+  expect_equal(out$conf.high, out2$conf.high, tolerance = 2e-2, ignore_attr = TRUE)
 })

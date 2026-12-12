@@ -32,7 +32,10 @@ get_predictions.merMod <- function(model,
   # on random effects (grouping level) or not.
   if (type == "fixed") {
     ref <- NA
-    se_fit <- !identical(interval, "prediction")
+    # `predict(se.fit = TRUE)` for glmerMod objects uses a vcov that ignores
+    # the uncertainty of the variance components (#681), so we compute SEs
+    # from `vcov()` instead, like glmmTMB and emmeans do
+    se_fit <- !identical(interval, "prediction") && !inherits(model, "glmerMod")
   } else {
     # se.fit = TRUE currently doesn't work when re.form = NULL
     ref <- NULL
