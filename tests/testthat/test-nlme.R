@@ -82,3 +82,27 @@ test_that("ggpredict, lme with character predictor", {
   ref <- ggpredict(m_fct, "age [8, 10, 14]", condition = c(sex_fct = "Male"), verbose = FALSE)
   expect_equal(out$predicted, ref$predicted, tolerance = 1e-4)
 })
+
+test_that("ggpredict, nlme returns delta-method confidence intervals", {
+  data(Loblolly)
+  m <- nlme::nlme(
+    height ~ SSasymp(age, Asym, R0, lrc),
+    data = Loblolly,
+    fixed = Asym + R0 + lrc ~ 1,
+    random = Asym ~ 1,
+    start = c(Asym = 103, R0 = -8.5, lrc = -3.3)
+  )
+  out <- ggpredict(m, "age [5, 15, 25]")
+  # reference: closed-form value and gradient of f = Asym + (R0 - Asym) * exp(-exp(lrc) * x)
+  b <- nlme::fixef(m)
+  x <- c(5, 15, 25)
+  e <- exp(-exp(b[["lrc"]]) * x)
+  ref <- b[["Asym"]] + (b[["R0"]] - b[["Asym"]]) * e
+  grad <- cbind(1 - e, e, (b[["R0"]] - b[["Asym"]]) * e * (-x * exp(b[["lrc"]])))
+  ref_se <- sqrt(rowSums((grad %*% stats::vcov(m)) * grad))
+  tcrit <- stats::qt(0.975, df = insight::get_df(m, type = "wald")[1])
+  expect_equal(out$predicted, as.vector(ref), tolerance = 1e-4, ignore_attr = TRUE)
+  expect_equal(out$std.error, ref_se, tolerance = 1e-4, ignore_attr = TRUE)
+  expect_equal(out$conf.low, as.vector(ref) - tcrit * ref_se, tolerance = 1e-4, ignore_attr = TRUE)
+  expect_equal(out$conf.high, as.vector(ref) + tcrit * ref_se, tolerance = 1e-4, ignore_attr = TRUE)
+})

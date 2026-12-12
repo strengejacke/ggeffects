@@ -2,6 +2,8 @@
 
 ## New features
 
+* `ggpredict()` returns standard errors and confidence intervals for non-linear mixed models of class `nlme` (population-level predictions). The standard errors use the delta method with the covariance matrix of the fixed effects. Prediction intervals are not available for these models (#382).
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
