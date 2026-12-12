@@ -196,6 +196,11 @@ vcov.ggeffects <- function(object,
     function(.x) !(.x %in% re.terms) && is.factor(newdata[[.x]]) && nlevels(newdata[[.x]]) == 1,
     logical(1)
   )
+  # fixed effects of fixest models are not part of the model formula, so
+  # constant levels of these variables do not need to be removed from it
+  if (inherits(model, "fixest")) {
+    nlevels_terms <- nlevels_terms & colnames(newdata) %in% all.vars(model_terms)
+  }
 
   if (any(nlevels_terms)) {
     # once we have removed factors with one level only, we need to recalculate

@@ -9,6 +9,12 @@
 
 ## Bug fixes
 
+* `ggpredict()` for *fixest* models with many fixed effect levels used far too
+  much memory for confidence intervals, because the data grid for the standard
+  errors was crossed with all levels of the fixed effects. Fixed effects are not
+  part of the variance-covariance matrix, so they are now held at one value
+  (#604).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
