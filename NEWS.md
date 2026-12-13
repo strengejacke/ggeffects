@@ -9,6 +9,11 @@
 
 ## Bug fixes
 
+* `predict_response()` failed for *brms* models with autocorrelation terms, such
+  as `ar()`, with the error "Time points within groups must be unique". These
+  terms are now ignored for the predictions, as in `brms::conditional_effects()`
+  (#639).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

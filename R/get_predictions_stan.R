@@ -47,6 +47,9 @@ get_predictions.stanreg <- function(model,
   }
 
 
+  # ignore autocorrelation terms of brms models, see ".brms_autocor_dots()"
+  dots <- .brms_autocor_dots(model, list(...), verbose)
+
   # compute posterior predictions
   if (identical(interval, "prediction")) {
     # for binomial models, "newdata" also needs a response
@@ -62,23 +65,21 @@ get_predictions.stanreg <- function(model,
       }
     }
 
-    prdat2 <- prdat <- rstantools::posterior_predict(
-      model,
-      newdata = data_grid,
-      re.form = ref,
-      ...
+    prdat2 <- prdat <- do.call(
+      rstantools::posterior_predict,
+      c(list(quote(model), newdata = quote(data_grid), re.form = ref), dots)
     )
 
   } else {
     # get posterior distribution of the linear predictor
     # note that these are not best practice for inferences,
     # because they don't take the measurement error into account
-    prdat <- rstantools::posterior_epred(
-      model,
-      newdata = data_grid,
-      re.form = ref,
-      re_formula = ref,
-      ...
+    prdat <- do.call(
+      rstantools::posterior_epred,
+      c(
+        list(quote(model), newdata = quote(data_grid), re.form = ref, re_formula = ref),
+        dots
+      )
     )
 
     if (model_info$is_mixed && verbose) {
@@ -204,3 +205,40 @@ get_predictions.stanreg <- function(model,
 
 #' @export
 get_predictions.brmsfit <- get_predictions.stanreg
+
+
+# brms models with autocorrelation terms, such as `ar()`, need unique time
+# points within groups in `newdata`. A data grid has no such time structure,
+# so we ignore the autocorrelation terms, as `brms::conditional_effects()`
+# does. Users can still pass `incl_autocor` via `...`
+.brms_autocor_dots <- function(model, dots, verbose = TRUE) {
+  if (is.null(dots$incl_autocor) && .brms_has_autocor(model)) {
+    dots$incl_autocor <- FALSE
+    if (verbose) {
+      insight::format_alert(
+        "The autocorrelation terms of the model are ignored for these predictions, as in `brms::conditional_effects()`." # nolint
+      )
+    }
+  }
+  dots
+}
+
+
+# TRUE if a brms model has autocorrelation terms, such as `ar()`, `ma()` or
+# `arma()`, in the formula of any response
+.brms_has_autocor <- function(model) {
+  if (!inherits(model, "brmsfit")) {
+    return(FALSE)
+  }
+  .brms_formula_has_autocor(model$formula)
+}
+
+.brms_formula_has_autocor <- function(formula) {
+  bterms <- .safe(brms::brmsterms(formula))
+  if (is.null(bterms)) {
+    return(FALSE)
+  }
+  # multivariate models have one set of terms per response
+  bterms <- if (inherits(bterms, "mvbrmsterms")) bterms$terms else list(bterms)
+  any(vapply(bterms, function(i) !is.null(i$dpars$mu$ac), logical(1)))
+}
