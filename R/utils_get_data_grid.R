@@ -283,9 +283,9 @@
   # keep those, which we did not process yet
   model_predictors <- model_predictors[!(model_predictors %in% names(focal_terms))]
 
-  # any weights?
+  # An nlme variance function can supply factor-valued stratum labels.
   w <- insight::get_weights(model)
-  if (is.null(w) || all(w == 1)) {
+  if (is.null(w) || is.factor(w) || all(w == 1)) {
     w <- NULL
   }
 

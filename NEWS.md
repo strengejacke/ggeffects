@@ -33,6 +33,9 @@
 * `ggpredict()` for `lme` and `gls` models no longer fails when a character
   predictor is held at a single value (reprex in #467).
 
+* `ggpredict()` and `ggemmeans()` can now hold covariates at their typical
+  values when an `nlme` variance function groups observations by a factor (#295).
+
 * `ggpredict()` with `type = "zero_inflated"` for `glmmTMB` models returns
   confidence intervals when a factor or character predictor is held at a
   single level via `condition` (#231).
