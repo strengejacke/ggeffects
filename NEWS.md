@@ -9,6 +9,10 @@
 
 ## Bug fixes
 
+* Empirical predictions from binomial-logit GLMs retain their link-scale
+  standard errors, so `pool_predictions()` can compute confidence intervals
+  (#638).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
