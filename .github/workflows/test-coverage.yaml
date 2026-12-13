@@ -23,7 +23,9 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::covr, any::xml2
+          # brms tests compile Stan models with rstan, which needs the headers of
+          # BH and RcppEigen. A binary install of rstan does not install them.
+          extra-packages: any::covr, any::xml2, any::BH, any::RcppEigen
           needs: coverage
 
       - name: Test coverage
