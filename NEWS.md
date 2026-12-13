@@ -9,6 +9,9 @@
 
 ## Bug fixes
 
+* `ggpredict()` returns point predictions for `mblogit` models when
+  `ci_level = NA`.
+
 * `predict_response()` for *mclogit* models with random effects (`mblogit()`
   and `mclogit()` with `random`) returned the conditional predictions for the
   reference level of the group when `type = "fixed"`. Population-level

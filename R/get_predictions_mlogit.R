@@ -68,7 +68,7 @@ get_predictions.mblogit <- function(model,
     prdat <- as.data.frame(pr$fit)
     sedat <- as.data.frame(pr$se.fit)
   } else {
-    prdat <- as.data.frame(pr$fit)
+    prdat <- as.data.frame(pr)
     sedat <- NULL
   }
 

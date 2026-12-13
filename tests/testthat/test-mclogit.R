@@ -66,3 +66,19 @@ test_that("ggpredict mblogit with random effects, population level, #667", {
   ref <- predict(m, newdata = nd, type = "response", conditional = TRUE)
   expect_equal(out$predicted, ref[idx], tolerance = 1e-6, ignore_attr = TRUE)
 })
+
+
+test_that("ggpredict returns mblogit point predictions without confidence intervals", {
+  model <- mclogit::mblogit(
+    Species ~ Sepal.Width,
+    data = iris,
+    control = mclogit::mclogit.control(trace = FALSE)
+  )
+  newdata <- data.frame(Sepal.Width = c(2.5, 3.5))
+  expected <- stats::predict(model, newdata = newdata, type = "response")
+
+  result <- ggpredict(model, "Sepal.Width [2.5, 3.5]", ci_level = NA)
+  expect_identical(result$predicted, as.vector(t(expected)))
+  expect_true(all(is.na(result$conf.low)))
+  expect_true(all(is.na(result$conf.high)))
+})
