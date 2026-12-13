@@ -16,7 +16,8 @@ ggaverage <- function(model,
 
   # check arguments
   type <- .validate_type_argument(model, type, marginaleffects = TRUE)
-  dot_args <- list(...)
+  # ignore autocorrelation terms of brms models, see ".brms_autocor_dots()"
+  dot_args <- .brms_autocor_dots(model, list(...), verbose)
 
   # check formula
   insight::formula_ok(model, verbose = verbose)
