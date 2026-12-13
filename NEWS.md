@@ -30,6 +30,9 @@
   for newdata has fixed effects absent from the original model" (predictors held
   constant) (#130, #165).
 
+* `ggpredict()` returns Wald confidence intervals for predictions from
+  two-level `nnet::multinom()` models (strengejacke/sjPlot#766).
+
 * `ggpredict()` for `lme` and `gls` models no longer fails when a character
   predictor is held at a single value (reprex in #467).
 
