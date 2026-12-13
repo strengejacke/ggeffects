@@ -81,13 +81,22 @@ ggaverage <- function(model,
     at_list_vars <- unique(c(at_list_vars, names(condition)))
   }
 
+  # Keep link-scale SEs for pooling when marginaleffects would drop them.
+  retain_link_se <- identical(type, "invlink(link)") &&
+    identical(class(model)[1], "glm") &&
+    isTRUE(model_info$is_binomial) &&
+    identical(model_info$link_function, "logit") &&
+    !identical(vcov_arg, FALSE) &&
+    is.null(dot_args$hypothesis) &&
+    is.null(dot_args$transform)
+
   # calculate average predictions
   at_list <- lapply(data_grid, unique)
   me_args <- list(
     model,
     variables = at_list[at_list_vars],
     conf_level = ci_level,
-    type = type,
+    type = if (retain_link_se) "link" else type,
     df = .get_df(model),
     vcov = vcov_arg,
     wts = weights
@@ -106,6 +115,11 @@ ggaverage <- function(model,
 
   # we want a "clear" data frame here
   prediction_data <- as.data.frame(prediction_data)
+  if (retain_link_se) {
+    cols <- intersect(c("estimate", "conf.low", "conf.high"), names(prediction_data))
+    prediction_data[cols] <- lapply(prediction_data[cols], insight::link_inverse(model))
+  }
+
   # rename variables, keep predictions and std.error
   prediction_data <- .var_rename(
     prediction_data,
