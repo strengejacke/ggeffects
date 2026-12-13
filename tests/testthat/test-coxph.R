@@ -11,10 +11,17 @@ test_that("ggpredict", {
   ggpredict(m1, c("sex", "age"))
 })
 
-test_that("ggemmeans", {
-  p <- ggemmeans(m1, "sex")
-  expect_equal(p$predicted[1], 0.7521603, tolerance = 1e-2)
-  ggemmeans(m1, c("sex", "age"))
+test_that("ggemmeans returns relative hazards for Cox models", {
+  ages <- c(55, 65)
+  p <- ggemmeans(m1, c("age [55, 65]", "sex"))
+  means <- emmeans::emmeans(m1, c("age", "sex"), at = list(age = ages))
+  reference <- as.data.frame(stats::confint(means))
+  rows <- match(paste(p$x, p$group), paste(reference$age, reference$sex))
+
+  expect_equal(p$predicted, exp(reference$emmean[rows]))
+  expect_equal(p$conf.low, exp(reference$asymp.LCL[rows]))
+  expect_equal(p$conf.high, exp(reference$asymp.UCL[rows]))
+  expect_equal(p$std.error, reference$SE[rows])
 })
 
 test_that("ggpredict", {

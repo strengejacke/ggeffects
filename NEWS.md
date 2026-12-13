@@ -81,6 +81,10 @@
   terms lost their basis, which also affected models with interactions or
   offsets.
 
+* `ggemmeans()` applies the exponential inverse to log relative hazards and
+  their confidence limits for ordinary Cox proportional hazards models
+  (strengejacke/sjPlot#919).
+
 # ggeffects 2.3.2
 
 * Fixed issues related to latest _glmmTMB_ update.

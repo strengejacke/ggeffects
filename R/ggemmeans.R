@@ -264,13 +264,17 @@ ggemmeans <- function(
     colnames(prediction_data)[1] <- "response.level"
   }
 
-  # apply link inverse function
-  linv <- .link_inverse(
-    model,
-    bias_correction = bias_correction,
-    residual_variance = residual_variance,
-    ...
-  )
+  # The Cox proportional hazards model predicts log relative hazards.
+  linv <- if (identical(class(model), "coxph")) {
+    exp
+  } else {
+    .link_inverse(
+      model,
+      bias_correction = bias_correction,
+      residual_variance = residual_variance,
+      ...
+    )
+  }
   if (
     !is.null(linv) &&
       (inherits(model, c("lrm", "orm")) ||
