@@ -341,9 +341,12 @@ A data frame (with \code{ggeffects} class attribute) with consistent data column
 \itemize{
 \item \code{"x"}: the values of the first term in \code{terms}, used as x-position in plots.
 \item \code{"predicted"}: the predicted values of the response, used as y-position in plots.
-\item \code{"std.error"}: the standard error of the predictions. \emph{Note that the standard
-errors are always on the link-scale, and not back-transformed for non-Gaussian
-models!}
+\item \code{"std.error"}: the standard error of the predictions. By default, \code{ggpredict()}
+for a binomial GLM returns probabilities and link-scale standard errors.
+With \code{margin = "empirical"} or \code{ggaverage()}, available standard errors use
+the scale returned by \code{\link[marginaleffects:avg_predictions]{marginaleffects::avg_predictions()}}. For a binomial
+GLM, \code{type = "response"} gives probability-scale standard errors and
+\code{type = "link"} gives link-scale standard errors.
 \item \code{"conf.low"}: the lower bound of the confidence interval for the predicted values.
 \item \code{"conf.high"}: the upper bound of the confidence interval for the predicted values.
 \item \code{"group"}: the grouping level from the second term in \code{terms}, used as
