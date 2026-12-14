@@ -1215,8 +1215,9 @@ plot.see_equivalence_test_ggeffects <- function(x,
 # Distribution of the x-axis predictor in a band below the plotted y-range,
 # as a histogram (`geom_rect()`) or a density (`geom_ribbon()`). Counts and
 # densities are computed from the raw data inside the plotted x-range.
-# `y_data` are the plotted y-values of raw data and partial residuals, so that
-# the band does not overlap them.
+# `y_data` are the plotted y-values of raw data, partial residuals and random
+# effects group data, widened by `jitter[2]` for vertical jitter, so that the
+# band does not overlap them.
 .add_x_distribution_to_plot <- function(p, x, rawdat, x_is_factor, has_groups,
                                         facets_grp, is_black_white, log_y,
                                         show_ci, y_data, type, args,
@@ -1438,7 +1439,7 @@ plot.see_equivalence_test_ggeffects <- function(x,
     insight::format_error("`x_distribution_args$bins` must be a single positive number.")
   }
   if (!is.numeric(args$height) || length(args$height) != 1 || is.na(args$height) ||
-    args$height <= 0 || args$height > 1) {
+        args$height <= 0 || args$height > 1) {
     insight::format_error("`x_distribution_args$height` must be a single number between 0 and 1.")
   }
   list(type = show, args = args)
