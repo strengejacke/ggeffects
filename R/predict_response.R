@@ -472,8 +472,9 @@
 #'   are then bounded by 0 and 1.
 #' - For risk ratios, fit a modified Poisson model, i.e. `poisson(link = "log")`
 #'   with a robust variance estimator. The exponentiated coefficients are risk
-#'   ratios, but the predictions are still not bounded by 1. Use a binomial model with a log link (`binomial(link = "log")`) if
-#'   bounded predictions are required, which may fail to converge.
+#'   ratios, but the predictions are still not bounded by 1. Use a binomial
+#'   model with a log link (`binomial(link = "log")`) if bounded predictions
+#'   are required, which may fail to converge.
 #'
 #' @section Averaged model predictions (package **MuMIn**):
 #'

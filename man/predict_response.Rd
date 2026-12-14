@@ -575,8 +575,9 @@ extrapolation. Alternatives:
 are then bounded by 0 and 1.
 \item For risk ratios, fit a modified Poisson model, i.e. \code{poisson(link = "log")}
 with a robust variance estimator. The exponentiated coefficients are risk
-ratios, but the predictions are still not bounded by 1. Use a binomial model with a log link (\code{binomial(link = "log")}) if
-bounded predictions are required, which may fail to converge.
+ratios, but the predictions are still not bounded by 1. Use a binomial
+model with a log link (\code{binomial(link = "log")}) if bounded predictions
+are required, which may fail to converge.
 }
 }
 

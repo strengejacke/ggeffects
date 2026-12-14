@@ -1,6 +1,6 @@
 skip_on_cran()
 skip_on_os(c("mac", "solaris"))
-skip_if_not_installed("tinytable", minimum_version = "0.1.0")
+skip_if_not_installed("tinytable", minimum_version = "0.4.0")
 
 test_that("ggpredict, print_md", {
   data(efc, package = "ggeffects")
