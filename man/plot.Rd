@@ -22,6 +22,7 @@
   show_title = TRUE,
   show_x_title = TRUE,
   show_y_title = TRUE,
+  show_slope = FALSE,
   case = NULL,
   colors = NULL,
   alpha = 0.15,
@@ -95,6 +96,14 @@ details.}
 \item{show_x_title}{Logical, shows or hides the plot title for the x-axis.}
 
 \item{show_y_title}{Logical, shows or hides the plot title for the y-axis.}
+
+\item{show_slope}{Logical, if \code{TRUE}, the slope of the (linear) association
+between the focal predictor on the x-axis and the predictions is added to
+the labels of the groups, e.g. \code{"low (b = 0.52)"}. The slope is estimated
+from the predicted values of each group. This requires a numeric
+predictor on the x-axis, a grouping variable, and predictions that are
+linear in the predictor (e.g., linear models without transformed
+responses). Otherwise, a message is shown and the plot is not changed.}
 
 \item{case}{Desired target case. Labels will automatically converted into the
 specified character case. See \code{?sjlabelled::convert_case} for more details

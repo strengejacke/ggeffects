@@ -78,6 +78,13 @@
 #' @param log_y Logical, if `TRUE`, the y-axis scale is log-transformed.
 #'   This might be useful for binomial models with predicted probabilities on
 #'   the y-axis.
+#' @param show_slope Logical, if `TRUE`, the slope of the (linear) association
+#'   between the focal predictor on the x-axis and the predictions is added to
+#'   the labels of the groups, e.g. `"low (b = 0.52)"`. The slope is estimated
+#'   from the predicted values of each group. This requires a numeric
+#'   predictor on the x-axis, a grouping variable, and predictions that are
+#'   linear in the predictor (e.g., linear models without transformed
+#'   responses). Otherwise, a message is shown and the plot is not changed.
 #' @param show_legend Logical, shows or hides the plot legend.
 #' @param show_title Logical, shows or hides the plot title-
 #' @param show_x_title Logical, shows or hides the plot title for the x-axis.
@@ -169,6 +176,7 @@ plot.ggeffects <- function(x,
                            show_title = TRUE,
                            show_x_title = TRUE,
                            show_y_title = TRUE,
+                           show_slope = FALSE,
                            case = NULL,
                            # appearance colors and geoms
                            colors = NULL,
@@ -307,6 +315,17 @@ plot.ggeffects <- function(x,
       levels(x$x) <- seq_len(nlevels(x$x))
     }
     x$x <- .factor_to_numeric(x$x)
+  }
+
+  # add slopes to group labels
+  if (isTRUE(show_slope)) {
+    x <- .add_slopes_to_labels(x, x_is_factor, has_groups, has_facets || has_panel || high_five, verbose)
+    slope_labels <- attr(x, "slope_labels", exact = TRUE)
+    # named colors refer to the old group labels
+    if (!is.null(slope_labels) && !is.null(names(colors))) {
+      matched <- match(names(colors), names(slope_labels))
+      names(colors)[!is.na(matched)] <- slope_labels[matched[!is.na(matched)]]
+    }
   }
 
   # special solution for polr
@@ -1520,4 +1539,62 @@ plot.see_equivalence_test_ggeffects <- function(x,
 
 .deprecated_warning <- function(old, new) {
   insight::format_warning(paste0("Argument `", old, "` is deprecated and will be removed in the future. Please use `", new, "` instead.")) # nolint
+}
+
+
+# slopes of linear associations as part of the group labels
+.add_slopes_to_labels <- function(x, x_is_factor, has_groups, has_facets, verbose = TRUE) {
+  reason <- NULL
+  if (x_is_factor || !is.numeric(x$x)) {
+    reason <- "`show_slope = TRUE` requires a numeric predictor on the x-axis."
+  } else if (!has_groups) {
+    reason <- "`show_slope = TRUE` requires a grouping variable."
+  } else if (has_facets) {
+    reason <- "`show_slope = TRUE` is not supported for plots with facets or panels."
+  }
+
+  slopes <- NULL
+  if (is.null(reason)) {
+    groups <- as.character(x$group)
+    slopes <- vapply(unique(groups), function(g) {
+      d <- x[groups == g, c("x", "predicted"), drop = FALSE]
+      fit <- stats::lm(predicted ~ x, data = as.data.frame(d))
+      # linear association: residuals vanish relative to the range of predictions
+      tol <- 1e-6 * max(diff(range(d$predicted)), 1e-8)
+      if (nrow(d) < 2 || max(abs(stats::resid(fit))) > tol) NA_real_ else unname(stats::coef(fit)[2])
+    }, numeric(1))
+    if (anyNA(slopes)) {
+      reason <- "`show_slope = TRUE` requires predictions that are linear in the predictor. Slopes are not shown."
+    }
+  }
+
+  if (!is.null(reason)) {
+    if (verbose) {
+      insight::format_alert(reason)
+    }
+    return(x)
+  }
+
+  old_labels <- names(slopes)
+  new_labels <- sprintf("%s (b = %s)", old_labels, insight::format_value(slopes, digits = 2))
+  # same level order in all layers, so that scales are built consistently
+  lv <- if (is.factor(x$group)) levels(x$group) else unique(as.character(x$group))
+  lv <- lv[!is.na(match(lv, old_labels))]
+  recode <- function(values) {
+    factor(new_labels[match(as.character(values), old_labels)], levels = new_labels[match(lv, old_labels)])
+  }
+  x$group <- recode(x$group)
+  # groups are labelled, so they are no longer a continuous variable
+  attr(x, "continuous.group") <- FALSE
+  # all layers that are matched by group need the new labels
+  for (layer in c("rawdata", "residual_data", "random_effects_data")) {
+    layer_data <- attr(x, layer, exact = TRUE)
+    if (is.data.frame(layer_data) && "group" %in% colnames(layer_data)) {
+      layer_data$group <- recode(layer_data$group)
+      attr(x, layer) <- layer_data
+    }
+  }
+  # needed to rename named color vectors
+  attr(x, "slope_labels") <- stats::setNames(new_labels, old_labels)
+  x
 }
