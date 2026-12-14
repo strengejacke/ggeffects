@@ -149,3 +149,15 @@ test_that("raw data match the transformed scale for log(y + c) and sqrt(y + c) w
   expect_equal(sort(r2$response), sort(sqrt(d$y + 0.5)), tolerance = 1e-6)
   expect_equal(sort(r3$response), sort(log(d$y + 1)), tolerance = 1e-6)
 })
+
+
+test_that("raw data are found for log(c + y) responses", {
+  set.seed(1)
+  d <- data.frame(x = runif(100, 0, 5))
+  d$y <- rpois(100, exp(0.3 + 0.3 * d$x)) + 1
+  m <- lm(log(0.5 + y) ~ x, data = d)
+  r1 <- attr(predict_response(m, "x [0, 2, 4]", verbose = FALSE), "rawdata")
+  r2 <- attr(predict_response(m, "x [0, 2, 4]", back_transform = FALSE, verbose = FALSE), "rawdata")
+  expect_equal(sort(r1$response), sort(d$y), tolerance = 1e-6)
+  expect_equal(sort(r2$response), sort(log(d$y + 0.5)), tolerance = 1e-6)
+})
