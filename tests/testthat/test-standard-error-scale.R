@@ -34,3 +34,46 @@ test_that("response-scale standard errors equal link-scale ones for linear model
     tolerance = 1e-6
   )
 })
+
+test_that("response-scale standard errors apply the derivative of back-transformed responses", {
+  set.seed(2)
+  d <- data.frame(x1 = runif(150, 0, 10))
+  d$y <- exp(1 + 0.15 * d$x1 + rnorm(150, sd = 0.3))
+  fit <- lm(log(y) ~ x1, data = d)
+  out <- ggpredict(fit, "x1 [2, 8]")
+  pr <- predict(fit, newdata = data.frame(x1 = c(2, 8)), se.fit = TRUE)
+
+  # predictions are on the y scale, default standard errors on the log scale
+  expect_equal(out$predicted, exp(unname(pr$fit)), tolerance = 1e-6)
+  expect_equal(as.data.frame(out)$std.error, unname(pr$se.fit), tolerance = 1e-6)
+
+  # delta method: se(exp(z)) = exp(z) * se(z)
+  expect_equal(
+    as.data.frame(out, se_scale = "response")$std.error,
+    unname(exp(pr$fit) * pr$se.fit),
+    tolerance = 1e-4
+  )
+
+  # without back-transformation, predictions and standard errors share a scale
+  out2 <- ggpredict(fit, "x1 [2, 8]", back_transform = FALSE)
+  expect_equal(
+    as.data.frame(out2, se_scale = "response")$std.error,
+    unname(pr$se.fit),
+    tolerance = 1e-6
+  )
+})
+
+test_that("response-scale standard errors combine link and response transformation", {
+  set.seed(3)
+  d <- data.frame(x1 = runif(150, 0, 10))
+  d$y <- exp(1 + 0.15 * d$x1 + rnorm(150, sd = 0.3))
+  fit <- glm(log(y) ~ x1, data = d, family = gaussian("log"))
+  out <- ggpredict(fit, "x1 [2, 8]")
+  pr <- predict(fit, newdata = data.frame(x1 = c(2, 8)), type = "response", se.fit = TRUE)
+  # chain rule: d exp(mu) / d eta = exp(mu) * mu
+  expect_equal(
+    as.data.frame(out, se_scale = "response")$std.error,
+    unname(exp(pr$fit) * pr$se.fit),
+    tolerance = 1e-4
+  )
+})

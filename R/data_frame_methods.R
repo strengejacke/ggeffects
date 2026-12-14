@@ -11,9 +11,12 @@
 #' standard error is multiplied by the derivative of the inverse link function
 #' at the predicted value (for a logit link, `se * p * (1 - p)`). Confidence
 #' intervals are not changed. This applies to predictions of the conditional
-#' mean (and is skipped with a warning if the stored predictions are not the
-#' inverse link of themselves, e.g. for back-transformed or marginal
-#' predictions).
+#' mean. If the response was transformed (e.g. `log(y)`) and predictions were
+#' back-transformed (`back_transform = TRUE`), the derivative of the
+#' back-transformation is applied as well, using the same delta method as in
+#' [`test_predictions()`]. Standard errors are returned unchanged, with a
+#' warning, if they cannot be transformed (e.g. for bias-corrected marginal
+#' predictions). `margin = "empirical"` returns no standard errors.
 #' @inheritParams base::as.data.frame
 #' @examplesIf requireNamespace("emmeans", quietly = TRUE)
 #' fit <- lm(mpg ~ wt + hp, data = mtcars)
@@ -33,6 +36,9 @@ as.data.frame.ggeffects <- function(x,
   resp <- attributes(x)$response.name
   link_inverse <- attributes(x)$link_inverse
   link_function <- attributes(x)$link_function
+  untransformed <- attributes(x)$untransformed_predictions
+  back_transform <- isTRUE(attributes(x)$back_transform)
+  response_transform <- attributes(x)$response_transform
 
   # coerce to data frame, remove attributes
   x <- as.data.frame.data.frame(x, row.names = row.names, stringsAsFactors = stringsAsFactors, ...)
@@ -43,7 +49,9 @@ as.data.frame.ggeffects <- function(x,
       x$std.error,
       x$predicted,
       link_inverse,
-      link_function
+      link_function,
+      untransformed = if (back_transform) untransformed,
+      response_transform = response_transform
     )
   }
 
@@ -83,18 +91,45 @@ as.data.frame.ggeffects <- function(x,
 }
 
 
-# delta method: se(mu) = |d linkinv / d eta| * se(eta), at eta = link(predicted)
-.se_response_scale <- function(std_error, predicted, link_inverse, link_function) {
+# delta method: se(mu) = |d linkinv / d eta| * se(eta), at eta = link(predicted).
+# If the response was back-transformed, the link-scale step is evaluated at the
+# untransformed predictions, and the derivative of the back-transformation is
+# applied afterwards.
+.se_response_scale <- function(std_error,
+                               predicted,
+                               link_inverse,
+                               link_function,
+                               untransformed = NULL,
+                               response_transform = NULL) {
   if (is.null(std_error) || !is.function(link_inverse) || !is.function(link_function)) {
     return(std_error)
   }
-  eta <- .safe(link_function(predicted))
-  if (is.null(eta) || length(eta) != length(predicted) ||
-    !isTRUE(all.equal(as.vector(link_inverse(eta)), as.vector(predicted), tolerance = 1e-6))) {
+  back_transformed <- !is.null(untransformed) && length(untransformed) == length(predicted) &&
+    !isTRUE(all.equal(as.vector(untransformed), as.vector(predicted)))
+  mu <- if (back_transformed) untransformed else predicted
+  eta <- .safe(link_function(mu))
+  if (is.null(eta) || length(eta) != length(mu) ||
+    !isTRUE(all.equal(as.vector(link_inverse(eta)), as.vector(mu), tolerance = 1e-6))) {
     insight::format_warning("Could not transform standard errors to the response scale. They are returned unchanged.")
     return(std_error)
   }
   h <- 1e-6 * pmax(1, abs(eta))
   derivative <- (link_inverse(eta + h) - link_inverse(eta - h)) / (2 * h)
-  as.vector(abs(derivative)) * std_error
+  std_error <- as.vector(abs(derivative)) * std_error
+  if (back_transformed) {
+    se_back <- .se_back_transformed(
+      NULL,
+      predicted,
+      mu,
+      std_error,
+      response.name = response_transform
+    )
+    if (identical(se_back, std_error)) {
+      insight::format_warning(
+        "Could not apply the derivative of the response transformation. Standard errors are on the transformed scale."
+      )
+    }
+    std_error <- se_back
+  }
+  std_error
 }
