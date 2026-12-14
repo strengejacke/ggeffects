@@ -65,7 +65,7 @@
   off_term <- insight::find_offset(model)
   if (!is.null(off_term)) {
     attr(data, "offset") <- off_term
-    attr(data, "offset_values") <- .safe(original_model_frame[[off_term]])
+    attr(data, "offset_values") <- .offset_values_exposure(model, .safe(original_model_frame[[off_term]]))
     off_transform <- .get_offset_transformation(model)
     if (!insight::is_empty_object(off_transform)) {
       attr(data, "offset_transform") <- off_transform

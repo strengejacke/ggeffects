@@ -79,6 +79,28 @@
 }
 
 
+# model frames store an offset that is passed as `offset = log(x)` argument
+# on the transformed scale, while `offset(log(x))` in the formula gives `x`.
+# We return `x` in both cases, because raw data are rescaled by the exposure.
+.offset_values_exposure <- function(model, values) {
+  if (is.null(values)) {
+    return(NULL)
+  }
+  off_call <- .safe(insight::get_call(model)$offset)
+  if (!is.call(off_call) || !is.numeric(values)) {
+    return(values)
+  }
+  inverse <- switch(as.character(off_call[[1]]),
+    log = exp,
+    log1p = expm1,
+    log2 = function(i) 2^i,
+    log10 = function(i) 10^i,
+    NULL
+  )
+  if (is.null(inverse)) values else inverse(values)
+}
+
+
 .get_pasted_formula <- function(model) {
   tryCatch(
     {

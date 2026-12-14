@@ -66,3 +66,36 @@ test_that("handle transformed offset terms", {
   expect_identical(attributes(out2)$offset, "offset_1")
   expect_identical(attributes(out3)$offset, "offset_1")
 })
+
+
+test_that("raw data are rates when the offset is passed as argument", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("lme4")
+  skip_if_not_installed("glmmTMB")
+  set.seed(1)
+  d <- data.frame(
+    x = runif(120, 0, 10),
+    expo = round(runif(120, 1, 20)),
+    g = factor(rep(1:12, each = 10))
+  )
+  d$y <- rpois(120, d$expo * exp(-1 + 0.2 * d$x))
+  d$ynb <- MASS::rnegbin(120, d$expo * exp(-1 + 0.2 * d$x), theta = 3)
+  models <- list(
+    formula = glm(y ~ x + offset(log(expo)), family = poisson, data = d),
+    glm = glm(y ~ x, offset = log(expo), family = poisson, data = d),
+    glmer = suppressMessages(lme4::glmer(y ~ x + (1 | g), offset = log(expo), family = poisson, data = d)),
+    glmmTMB = suppressWarnings(
+      glmmTMB::glmmTMB(ynb ~ x + (1 | g), offset = log(expo), family = glmmTMB::nbinom2, data = d)
+    )
+  )
+  for (name in names(models)) {
+    m <- models[[name]]
+    out <- suppressMessages(ggpredict(m, "x [0, 5, 10]", condition = c(expo = 1)))
+    expect_equal(attributes(out)$offset_values, d$expo, tolerance = 1e-6, info = name)
+    p <- suppressMessages(plot(out, show_data = TRUE))
+    layers <- ggplot2::ggplot_build(p)$data
+    points <- layers[[which(vapply(layers, function(i) "shape" %in% colnames(i) && nrow(i) == nrow(d), logical(1)))[1]]]
+    response <- if (name == "glmmTMB") d$ynb else d$y
+    expect_equal(sort(points$y), sort(response / d$expo), tolerance = 1e-6, info = name)
+  }
+})
