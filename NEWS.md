@@ -7,6 +7,11 @@
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
   the latent scale via `mode = "latent"` failed.
 
+## Changes
+
+* `print_html()` and `print_md(engine = "tt")` require *tinytable* 0.4.0 or
+  higher. The tables no longer load a script from polyfill.io (#561).
+
 ## Bug fixes
 
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or

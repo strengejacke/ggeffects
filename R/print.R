@@ -258,7 +258,7 @@ print_html.ggeffects <- function(x,
 
 # print using tiny table
 .print_html_tt <- function(x, group_name = TRUE, digits = 2, theme = NULL, output = "html", ...) {
-  insight::check_if_installed("tinytable", minimum_version = "0.1.0")
+  insight::check_if_installed("tinytable", minimum_version = "0.4.0")
 
   out <- format(
     x,
@@ -626,7 +626,7 @@ print_md.ggcomparisons <- function(x, collapse_ci = FALSE, collapse_p = FALSE, t
 
   # start here for using tinytables
   if (engine == "tt") {
-    insight::check_if_installed("tinytable", minimum_version = "0.1.0")
+    insight::check_if_installed("tinytable", minimum_version = "0.4.0")
     # used for subgroup headers, if available
     row_header_pos <- row_header_labels <- NULL
 

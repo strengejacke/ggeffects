@@ -64,3 +64,32 @@ test_that("ggpredict, categorical focal term and constant covariate", {
   expect_false(anyNA(p$predicted))
   expect_false(anyNA(p$conf.low))
 })
+
+test_that("ggpredict, three-way interaction with continuous focal term and factor covariate", {
+  skip_if_not_installed("withr")
+  set.seed(123)
+  data(BTdata, package = "MCMCglmm")
+  BTdata$grp <- factor(sample(c("a", "b"), nrow(BTdata), replace = TRUE))
+  BTdata$zhatch <- as.numeric(scale(BTdata$hatchdate))
+  # insight retrieves MCMCglmm data from the global environment
+  assign("BTdata", BTdata, envir = .GlobalEnv)
+  withr::defer(rm("BTdata", envir = .GlobalEnv))
+  m <- MCMCglmm::MCMCglmm(
+    tarsus ~ sex * grp * zhatch + back,
+    random = ~dam,
+    data = BTdata,
+    verbose = FALSE,
+    nitt = 1300,
+    burnin = 300,
+    thin = 1
+  )
+  # strengejacke/ggeffects#206: contrasts error and "fixed effects absent"
+  p <- suppressWarnings(ggpredict(m, c("zhatch [all]", "sex", "grp")))
+  expect_identical(nrow(p), 108L)
+  expect_identical(length(unique(p$x)), 18L)
+  expect_identical(sort(unique(as.character(p$group))), c("Fem", "Male", "UNK"))
+  expect_identical(sort(unique(as.character(p$facet))), c("a", "b"))
+  expect_false(anyNA(p$predicted))
+  expect_false(anyNA(p$conf.low))
+  expect_true(all(p$conf.low < p$predicted & p$predicted < p$conf.high))
+})
