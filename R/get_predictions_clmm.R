@@ -13,7 +13,9 @@ get_predictions.clmm <- function(model,
                                  link_inverse = insight::link_inverse(model),
                                  model_info = NULL,
                                  verbose = TRUE,
+                                 response_levels = c("index", "label", "all"),
                                  ...) {
+  response_levels <- match.arg(response_levels)
   insight::check_if_installed("emmeans", "to compute estimated marginal means for clmm-models")
 
   values.at <- .data_grid(
@@ -57,9 +59,48 @@ get_predictions.clmm <- function(model,
   )
 
   colnames(data_grid)[1] <- "response.level"
+  data_grid <- .ordinal_response_levels(model, data_grid, response_levels)
 
   # copy standard errors
   attr(data_grid, "std.error") <- data_grid$std.error
 
+  data_grid
+}
+
+
+# `clm()` and `clmm()` drop unused response levels. The predictions label the
+# remaining levels with their positions. "label" uses the level names, "all" also returns the
+# dropped levels with predicted probability 0.
+.ordinal_response_levels <- function(model, data_grid, response_levels) {
+  fitted_levels <- model$y.levels
+  if (response_levels == "index" || is.null(fitted_levels)) {
+    return(data_grid)
+  }
+  position <- suppressWarnings(as.integer(as.character(data_grid$response.level)))
+  if (anyNA(position)) {
+    return(data_grid)
+  }
+  data_grid$response.level <- fitted_levels[position]
+  if (response_levels == "all") {
+    all_levels <- levels(insight::get_response(model, verbose = FALSE))
+    dropped <- setdiff(all_levels, fitted_levels)
+    if (length(dropped) > 0L) {
+      template <- data_grid[data_grid$response.level == fitted_levels[1], , drop = FALSE]
+      zero_rows <- lapply(dropped, function(i) {
+        template$response.level <- i
+        template$predicted <- 0
+        if ("std.error" %in% colnames(template)) template$std.error <- NA_real_
+        template$conf.low <- 0
+        template$conf.high <- 0
+        template
+      })
+      data_grid <- do.call(rbind, c(list(data_grid), zero_rows))
+    }
+    data_grid$response.level <- factor(data_grid$response.level, levels = all_levels)
+    data_grid <- data_grid[order(data_grid$response.level), , drop = FALSE]
+    rownames(data_grid) <- NULL
+  } else {
+    data_grid$response.level <- factor(data_grid$response.level, levels = fitted_levels)
+  }
   data_grid
 }

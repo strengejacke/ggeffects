@@ -459,12 +459,16 @@
 #' indicates with which level of the response variable the predicted values are
 #' associated.
 #'
-#' `ordinal::clmm()` drops unused response levels when it fits the model.
-#' Predicted probabilities therefore cover the response levels retained in the
-#' fitted model. If `response.level` contains numeric indices, they refer to
-#' positions in the fitted response factor. Use
-#' `levels(stats::model.response(stats::model.frame(model)))` to see the level
-#' names in that order.
+#' `ordinal::clm()` and `ordinal::clmm()` drop unused response levels when they
+#' fit the model. Predicted probabilities therefore cover the response levels
+#' retained in the fitted model. For `ggpredict()` (the default `margin`),
+#' `response.level` contains numeric indices that refer to positions in the
+#' fitted response factor. The argument `response_levels`, which is passed to
+#' the prediction method, changes this for `clm` and `clmm` models:
+#' `"index"` (default) keeps the indices, `"label"` uses the names of the
+#' retained levels, and `"all"` uses the names of all levels of the response
+#' and returns a predicted probability of 0 (without standard error) for each
+#' dropped level.
 #'
 #' @section Averaged model predictions (package **MuMIn**):
 #'
