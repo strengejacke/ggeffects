@@ -15,14 +15,16 @@ get_predictions.rma <- function(model,
                                 verbose = TRUE,
                                 ...) {
   insight::check_if_installed("metafor", "to compute predictions for `rma` models")
+  # registers the `predict()` methods of **metafor**
+  loadNamespace("metafor")
   ci <- if (is.null(ci_level) || is.na(ci_level)) NULL else ci_level
 
   # moderator matrix for the data grid, without the intercept
   newmods <- .rma_model_matrix(model, data_grid)
   prdat <- if (ncol(newmods) == 0L) {
-    as.data.frame(metafor::predict.rma(model, level = (if (is.null(ci)) 0.95 else ci) * 100))
+    as.data.frame(stats::predict(model, level = (if (is.null(ci)) 0.95 else ci) * 100))
   } else {
-    as.data.frame(metafor::predict.rma(
+    as.data.frame(stats::predict(
       model,
       newmods = newmods,
       level = (if (is.null(ci)) 0.95 else ci) * 100
@@ -31,6 +33,12 @@ get_predictions.rma <- function(model,
 
   # prediction intervals include the heterogeneity between studies
   use_pi <- identical(interval, "prediction")
+  if (use_pi && !is.null(ci) && (is.null(prdat$pi.lb) || all(is.na(prdat$pi.lb))) && verbose) {
+    insight::format_alert(
+      "`predict()` returned no prediction intervals for this model.",
+      "For `rma.mv` models with an `inner | outer` structure, `tau2.levels` or `gamma2.levels` is required."
+    )
+  }
   data_grid$predicted <- prdat$pred
   data_grid$std.error <- prdat$se
   data_grid$conf.low <- if (is.null(ci)) NA else if (use_pi) prdat$pi.lb else prdat$ci.lb
@@ -47,15 +55,20 @@ get_predictions.rma <- function(model,
   if (is.null(mods_formula)) {
     return(matrix(numeric(0), nrow = nrow(data_grid), ncol = 0))
   }
-  # use the factor levels of the original data
-  original <- model$data
-  grid <- as.data.frame(data_grid)
-  for (i in intersect(colnames(grid), colnames(original))) {
-    if (is.factor(original[[i]]) || is.character(original[[i]])) {
-      grid[[i]] <- factor(as.character(grid[[i]]), levels = levels(as.factor(original[[i]])))
-    }
+  # terms are built from the fitting data, so that data-dependent terms like
+  # `poly()`, `scale()`, `ns()` or `bs()` use the attributes of the fitted model
+  original <- as.data.frame(model$data)
+  if (!is.null(model$not.na) && length(model$not.na) == nrow(original)) {
+    original <- original[model$not.na, , drop = FALSE]
   }
-  # `model.matrix()` needs a (dummy) response only for formulas with one
-  mm <- stats::model.matrix(mods_formula, data = stats::model.frame(mods_formula, data = grid, na.action = stats::na.pass))
+  fit_frame <- stats::model.frame(mods_formula, data = original, na.action = stats::na.pass)
+  tt <- stats::delete.response(stats::terms(fit_frame))
+  grid <- as.data.frame(data_grid)
+  # factor levels of the fitting data
+  xlev <- stats::.getXlevels(tt, fit_frame)
+  for (i in intersect(names(xlev), colnames(grid))) {
+    grid[[i]] <- factor(as.character(grid[[i]]), levels = xlev[[i]])
+  }
+  mm <- stats::model.matrix(tt, stats::model.frame(tt, data = grid, na.action = stats::na.pass, xlev = xlev))
   mm[, colnames(mm) != "(Intercept)", drop = FALSE]
 }
