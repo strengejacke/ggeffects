@@ -70,7 +70,7 @@ get_predictions.clmm <- function(model,
 
 # `clm()` and `clmm()` drop unused response levels. The predictions label the
 # remaining levels with their positions. "label" uses the level names, "all" also returns the
-# dropped levels with predicted probability 0.
+# dropped levels with predicted probability 0 and no standard error or interval.
 .ordinal_response_levels <- function(model, data_grid, response_levels) {
   fitted_levels <- model$y.levels
   if (response_levels == "index" || is.null(fitted_levels)) {
@@ -90,8 +90,9 @@ get_predictions.clmm <- function(model,
         template$response.level <- i
         template$predicted <- 0
         if ("std.error" %in% colnames(template)) template$std.error <- NA_real_
-        template$conf.low <- 0
-        template$conf.high <- 0
+        # probabilities of dropped levels are not estimable, so no interval
+        template$conf.low <- NA_real_
+        template$conf.high <- NA_real_
         template
       })
       data_grid <- do.call(rbind, c(list(data_grid), zero_rows))

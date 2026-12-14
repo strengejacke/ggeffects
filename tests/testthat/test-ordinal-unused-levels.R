@@ -40,3 +40,27 @@ test_that("clmm response_levels argument", {
   sums <- tapply(all_levels$predicted, all_levels$x, sum)
   expect_equal(as.vector(sums), rep(1, length(sums)), tolerance = 1e-6)
 })
+
+test_that("response_levels works without confidence intervals", {
+  m <- ordinal::clm(r ~ temp, data = d)
+  labelled <- as.data.frame(predict_response(m, "temp", response_levels = "label", ci_level = NA))
+  expect_identical(as.character(unique(labelled$response.level)), fitted_levels)
+  ref <- predict(m, newdata = data.frame(temp = factor("cold", levels = levels(d$temp))), type = "prob")$fit
+  cold <- labelled[labelled$x == "cold", ]
+  expect_equal(cold$predicted[match(fitted_levels, cold$response.level)], as.vector(ref), tolerance = 1e-4)
+
+  all_levels <- as.data.frame(predict_response(m, "temp", response_levels = "all", ci_level = NA))
+  expect_identical(as.character(unique(all_levels$response.level)), lvls)
+  expect_true(all(all_levels$predicted[all_levels$response.level == "no_def"] == 0))
+})
+
+test_that("dropped response levels have no confidence interval", {
+  m <- ordinal::clmm(r ~ temp + (1 | judge), data = d)
+  all_levels <- as.data.frame(predict_response(m, "temp", response_levels = "all"))
+  dropped <- all_levels[all_levels$response.level == "no_def", ]
+  expect_true(all(is.na(dropped$conf.low)))
+  expect_true(all(is.na(dropped$conf.high)))
+  expect_true(all(is.na(dropped$std.error)))
+  kept <- all_levels[all_levels$response.level != "no_def", ]
+  expect_false(anyNA(kept$predicted))
+})

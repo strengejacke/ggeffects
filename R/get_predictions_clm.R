@@ -64,11 +64,17 @@ get_predictions.clm <- function(model,
       columns = list(l, l + length(l), l + 2 * length(l))
     )
   } else {
+    gather_columns <- colnames(prdat)
+    # `.ordinal_response_levels()` matches level positions
+    if (response_levels != "index") {
+      gather_columns <- as.character(seq_along(gather_columns))
+      colnames(data_grid)[seq_along(gather_columns)] <- gather_columns
+    }
     data_grid <- .gather(
       data_grid,
       names_to = "response.level",
       values_to = "predicted",
-      colnames(prdat)
+      gather_columns
     )
     # No CI
     data_grid$conf.low <- NA

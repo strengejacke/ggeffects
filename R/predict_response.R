@@ -467,8 +467,8 @@
 #' the prediction method, changes this for `clm` and `clmm` models:
 #' `"index"` (default) keeps the indices, `"label"` uses the names of the
 #' retained levels, and `"all"` uses the names of all levels of the response
-#' and returns a predicted probability of 0 (without standard error) for each
-#' dropped level.
+#' and returns a predicted probability of 0 for each dropped level, with `NA`
+#' as standard error and confidence limits (the model cannot estimate them).
 #'
 #' @section Averaged model predictions (package **MuMIn**):
 #'

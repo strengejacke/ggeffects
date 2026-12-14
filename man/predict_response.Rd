@@ -568,8 +568,8 @@ fitted response factor. The argument \code{response_levels}, which is passed to
 the prediction method, changes this for \code{clm} and \code{clmm} models:
 \code{"index"} (default) keeps the indices, \code{"label"} uses the names of the
 retained levels, and \code{"all"} uses the names of all levels of the response
-and returns a predicted probability of 0 (without standard error) for each
-dropped level.
+and returns a predicted probability of 0 for each dropped level, with \code{NA}
+as standard error and confidence limits (the model cannot estimate them).
 }
 
 \section{Averaged model predictions (package \strong{MuMIn})}{
