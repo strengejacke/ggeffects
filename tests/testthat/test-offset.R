@@ -68,7 +68,7 @@ test_that("handle transformed offset terms", {
 })
 
 
-test_that("raw data are rates when the offset is passed as argument", {
+test_that("raw data are rates for offsets in formula, argument and pre-logged", {
   skip_if_not_installed("ggplot2")
   skip_if_not_installed("lme4")
   skip_if_not_installed("glmmTMB")
@@ -78,24 +78,42 @@ test_that("raw data are rates when the offset is passed as argument", {
     expo = round(runif(120, 1, 20)),
     g = factor(rep(1:12, each = 10))
   )
+  d$log_expo <- log(d$expo)
   d$y <- rpois(120, d$expo * exp(-1 + 0.2 * d$x))
   d$ynb <- MASS::rnegbin(120, d$expo * exp(-1 + 0.2 * d$x), theta = 3)
+  nb <- glmmTMB::nbinom2
   models <- list(
     formula = glm(y ~ x + offset(log(expo)), family = poisson, data = d),
     glm = glm(y ~ x, offset = log(expo), family = poisson, data = d),
-    glmer = suppressMessages(lme4::glmer(y ~ x + (1 | g), offset = log(expo), family = poisson, data = d)),
+    glm_pre_logged = glm(y ~ x + offset(log_expo), family = poisson, data = d),
+    glmer = suppressMessages(
+      lme4::glmer(y ~ x + (1 | g), offset = log(expo), family = poisson, data = d)
+    ),
+    glmer_pre_logged = suppressMessages(
+      lme4::glmer(y ~ x + offset(log_expo) + (1 | g), family = poisson, data = d)
+    ),
     glmmTMB = suppressWarnings(
-      glmmTMB::glmmTMB(ynb ~ x + (1 | g), offset = log(expo), family = glmmTMB::nbinom2, data = d)
+      glmmTMB::glmmTMB(ynb ~ x + (1 | g), offset = log(expo), family = nb, data = d)
+    ),
+    glmmTMB_pre_logged = suppressWarnings(
+      glmmTMB::glmmTMB(ynb ~ x + offset(log_expo) + (1 | g), family = nb, data = d)
     )
   )
   for (name in names(models)) {
     m <- models[[name]]
-    out <- suppressMessages(ggpredict(m, "x [0, 5, 10]", condition = c(expo = 1)))
-    expect_equal(attributes(out)$offset_values, d$expo, tolerance = 1e-6, info = name)
-    p <- suppressMessages(plot(out, show_data = TRUE))
-    layers <- ggplot2::ggplot_build(p)$data
-    points <- layers[[which(vapply(layers, function(i) "shape" %in% colnames(i) && nrow(i) == nrow(d), logical(1)))[1]]]
-    response <- if (name == "glmmTMB") d$ynb else d$y
-    expect_equal(sort(points$y), sort(response / d$expo), tolerance = 1e-6, info = name)
+    response <- if (grepl("glmmTMB", name, fixed = TRUE)) d$ynb else d$y
+    for (fixed in c(1, 10)) {
+      if (grepl("pre_logged", name, fixed = TRUE)) {
+        condition <- c(log_expo = log(fixed))
+      } else {
+        condition <- c(expo = fixed)
+      }
+      out <- suppressMessages(ggpredict(m, "x [0, 5, 10]", condition = condition))
+      p <- suppressMessages(plot(out, show_data = TRUE))
+      layers <- ggplot2::ggplot_build(p)$data
+      is_data <- vapply(layers, function(i) "shape" %in% colnames(i) && nrow(i) == nrow(d), logical(1))
+      points <- layers[[which(is_data)[1]]]
+      expect_equal(sort(points$y), sort(response / d$expo * fixed), tolerance = 1e-6, info = name)
+    }
   }
 })

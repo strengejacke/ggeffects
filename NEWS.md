@@ -12,9 +12,10 @@
 * `plot(show_data = TRUE)` divided the raw data by the logarithm of the exposure
   instead of the exposure when the offset was passed as argument, e.g.
   `glm(y ~ x, offset = log(expo))`, so that points and line disagreed. Raw data
-  are now rates for offsets passed as `offset = log(x)` argument (also `log1p`,
-  `log2`, `log10`) in `glm()`, `glmer()` and `glmmTMB()`, like for
-  `offset(log(x))` in the formula.
+  are now rates for models with a log link, whether the offset is written as
+  `offset(log(x))` in the formula, as `offset = log(x)` argument or as
+  pre-logged variable `offset(log_x)`. The rescaling uses the offset values
+  of the fitted model (`glm()`, `glmer()`, `glmmTMB()`).
 
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale

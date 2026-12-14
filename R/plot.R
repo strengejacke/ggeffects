@@ -1202,7 +1202,17 @@ plot.see_equivalence_test_ggeffects <- function(x,
       if (offset_term %in% names(fixed_offset)) {
         fixed_value <- fixed_offset[[offset_term]]
         offset_values <- attributes(x)$offset_values
-        rawdat$response <- (rawdat$response / offset_values) * fixed_value
+        offset_linpred <- attributes(x)$offset_linpred
+        if (identical(attributes(x)$link, "log") && length(offset_linpred) == nrow(rawdat)) {
+          # log link: the offset is added to the linear predictor, so the
+          # exposure is exp(offset), whichever way the offset was specified
+          fixed_fun <- switch(attributes(x)$offset_function,
+            log = log, log1p = log1p, log2 = log2, log10 = log10, identity
+          )
+          rawdat$response <- rawdat$response * exp(fixed_fun(fixed_value) - offset_linpred)
+        } else {
+          rawdat$response <- (rawdat$response / offset_values) * fixed_value
+        }
       }
     }
 

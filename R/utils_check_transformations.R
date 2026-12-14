@@ -101,6 +101,29 @@
 }
 
 
+# offset on the scale of the linear predictor, as used to fit the model
+.model_offset <- function(model) {
+  if (inherits(model, "glmmTMB")) {
+    return(.safe(model$obj$env$data$offset))
+  }
+  if (inherits(model, "merMod")) {
+    return(.safe(lme4::getME(model, "offset")))
+  }
+  .safe(stats::model.offset(stats::model.frame(model)))
+}
+
+
+# name of the function that transforms the offset variable
+.offset_function_name <- function(model) {
+  off_call <- .safe(insight::get_call(model)$offset)
+  if (is.call(off_call)) {
+    return(as.character(off_call[[1]]))
+  }
+  off_transform <- .get_offset_transformation(model)
+  if (length(off_transform) > 0) off_transform[1] else "identity"
+}
+
+
 .get_pasted_formula <- function(model) {
   tryCatch(
     {
