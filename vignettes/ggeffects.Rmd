@@ -294,6 +294,23 @@ curves <- survfit(m, newdata = data_grid(m, c("sex", "ph.ecog")))
 quantile(curves, probs = 0.25)
 ```
 
+To mark such a threshold in the plot, take the first time at which the predicted survival probability reaches the threshold in each group and add dashed lines with **ggplot2**. The result matches `quantile()` above.
+
+```{r}
+d <- as.data.frame(predict_response(m, "sex", type = "survival"))
+t25 <- do.call(rbind, lapply(split(d, d$group), function(i) {
+  data.frame(group = i$group[1], time = min(i$x[i$predicted <= 0.75]))
+}))
+t25
+
+plot(predict_response(m, "sex", type = "survival")) +
+  ggplot2::geom_hline(yintercept = 0.75, linetype = "dashed") +
+  ggplot2::geom_segment(
+    data = t25, ggplot2::aes(x = time, xend = time, y = 0, yend = 0.75),
+    linetype = "dashed", inherit.aes = FALSE
+  )
+```
+
 # Labelling the data
 
 **ggeffects** makes use of the [sjlabelled-package](https://cran.r-project.org/package=sjlabelled) and supports [labelled data](https://cran.r-project.org/package=sjlabelled/vignettes/intro_sjlabelled.html). If the data from the fitted models is labelled, the value and variable label attributes are usually copied to the model frame stored in the model object. **ggeffects** provides various _getter_-functions to access these labels, which are returned as character vector and can be used in ggplot's `lab()`- or `scale_*()`-functions.
