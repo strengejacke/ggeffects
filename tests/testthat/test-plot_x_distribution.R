@@ -162,3 +162,46 @@ test_that("show_x_distribution informs when no histogram can be drawn", {
   expect_error(plot(pr, show_x_distribution = TRUE, x_distribution_args = list(width = 2)), regex = "named list")
   expect_error(plot(pr, show_x_distribution = "violin"), regex = "histogram")
 })
+
+# the band lies below raw data and partial residuals as plotted
+point_range <- function(p) {
+  b <- ggplot2::ggplot_build(p)
+  is_pt <- vapply(p$layers, function(l) inherits(l$geom, "GeomPoint"), logical(1))
+  range(unlist(lapply(b$data[is_pt], function(d) d$y)), na.rm = TRUE)
+}
+
+test_that("show_x_distribution lies below raw data of a factor binary response", {
+  data(efc, package = "ggeffects")
+  d <- efc[stats::complete.cases(efc[, c("neg_c_7", "barthtot")]), ]
+  d$yf <- factor(ifelse(d$neg_c_7 > 12, "high", "low"))
+  m <- glm(yf ~ barthtot, data = d, family = binomial())
+  p <- plot(predict_response(m, "barthtot"), show_data = TRUE, show_x_distribution = TRUE)
+  expect_lte(max(rect_data(p)$data$ymax), point_range(p)[1] + 1e-8)
+})
+
+test_that("show_x_distribution lies below partial residuals", {
+  data(efc, package = "ggeffects")
+  m <- lm(neg_c_7 ~ barthtot + c12hour, data = efc)
+  p <- plot(predict_response(m, "barthtot"), show_residuals = TRUE, show_x_distribution = TRUE)
+  expect_lte(max(rect_data(p)$data$ymax), point_range(p)[1] + 1e-8)
+})
+
+test_that("show_x_distribution is sized from the rescaled raw data of an offset model", {
+  set.seed(759)
+  d <- data.frame(x = rnorm(200), expo = runif(200, 1, 20))
+  d$y <- rpois(200, d$expo * exp(0.2 + 0.3 * d$x))
+  m <- glm(y ~ x + offset(log(expo)), data = d, family = poisson())
+  p <- plot(
+    predict_response(m, "x", condition = c(expo = 1)),
+    show_data = TRUE, show_x_distribution = TRUE
+  )
+  b <- ggplot2::ggplot_build(p)
+  is_rect <- vapply(p$layers, function(l) inherits(l$geom, "GeomRect"), logical(1))
+  vals <- unlist(lapply(b$data[!is_rect], function(l) unlist(l[intersect(names(l), c("y", "ymin", "ymax"))])))
+  lo <- min(vals[vals > min(b$data[is_rect][[1]]$ymin)])
+  hi <- max(vals)
+  rd <- b$data[is_rect][[1]]
+  # default height of the band is 15% of the plotted y-range
+  expect_equal(max(rd$ymax), lo, tolerance = 1e-8)
+  expect_equal(unique(rd$ymin), lo - 0.15 * (hi - lo), tolerance = 1e-8)
+})

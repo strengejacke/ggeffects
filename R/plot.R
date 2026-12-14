@@ -582,10 +582,14 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
   # get raw data
   rawdat <- attr(x, "rawdata", exact = TRUE)
   if (!is.null(x_distribution)) {
+    # y-values of raw data and partial residuals as plotted
+    y_data <- c(
+      if (show_data) .prepare_response(x, rawdat)$response,
+      if (isTRUE(residuals)) attr(x, "residual_data", exact = TRUE)$predicted
+    )
     p <- .add_x_distribution_to_plot(
       p, x, rawdat, x_is_factor, has_groups, facets_grp, is_black_white,
-      log_y, show_ci, if (show_data) rawdat$response, x_distribution$type,
-      x_distribution$args, verbose
+      log_y, show_ci, y_data, x_distribution$type, x_distribution$args, verbose
     )
   }
 
@@ -1175,72 +1179,61 @@ plot.see_equivalence_test_ggeffects <- function(x,
 
 
 
+# Response as plotted by `.add_raw_data_to_plot()`: numeric (binary responses
+# start at 0) and, for models with a fixed offset, rescaled to the offset value.
+.prepare_response <- function(x, rawdat) {
+  if (is.null(rawdat)) {
+    return(rawdat)
+  }
+  # recode binary response to numeric? if so, make sure it starts with 0
+  lowest <- if (identical(attributes(x)$logistic, "1")) 0 else NULL
+  rawdat$response <- .factor_to_numeric(rawdat$response, lowest = lowest)
+
+  # transform response when offset is used, to match predictions
+  offset_term <- attr(x, "offset", exact = TRUE)
+  if (!is.null(offset_term)) {
+    fixed_offset <- attributes(x)$condition
+    if (offset_term %in% names(fixed_offset)) {
+      fixed_value <- fixed_offset[[offset_term]]
+      offset_values <- attributes(x)$offset_values
+      rawdat$response <- (rawdat$response / offset_values) * fixed_value
+    }
+  }
+  rawdat
+}
+
+
 # Distribution of the x-axis predictor in a band below the plotted y-range,
 # as a histogram (`geom_rect()`) or a density (`geom_ribbon()`). Counts and
 # densities are computed from the raw data inside the plotted x-range.
+# `y_data` are the plotted y-values of raw data and partial residuals, so that
+# the band does not overlap them.
 .add_x_distribution_to_plot <- function(p, x, rawdat, x_is_factor, has_groups,
                                         facets_grp, is_black_white, log_y,
-                                        show_ci, response, type, args,
+                                        show_ci, y_data, type, args,
                                         verbose = TRUE) {
   skip <- function(msg) {
     if (verbose) insight::format_alert(msg)
     p
   }
-  if (x_is_factor) {
-    return(skip("`show_x_distribution` requires a numeric variable on the x-axis. No distribution is shown."))
+  msg <- .x_distribution_check(x, rawdat, x_is_factor, log_y)
+  if (!is.null(msg)) {
+    return(skip(msg))
   }
-  if (is.null(rawdat) || !is.numeric(rawdat$x)) {
-    return(skip("`show_x_distribution` requires raw data, which are not available for this model. No distribution is shown.")) # nolint
-  }
-  if (isTRUE(log_y)) {
-    return(skip("`show_x_distribution` is not available for `log_y = TRUE`. No distribution is shown."))
-  }
-  bins <- args$bins
-  height <- args$height
-  rawdat <- rawdat[!is.na(rawdat$x), , drop = FALSE]
-  # only data inside the plotted x-range. The predicted values are rounded, so
-  # the range is widened by a small tolerance
   x_range <- range(x$x, na.rm = TRUE)
-  tol <- 1e-3 * diff(x_range)
-  rawdat <- rawdat[rawdat$x >= x_range[1] - tol & rawdat$x <= x_range[2] + tol, , drop = FALSE]
+  rawdat <- .x_distribution_rawdata(rawdat, x_range)
   if (nrow(rawdat) == 0 || length(unique(rawdat$x)) < 2) {
     return(skip("Not enough distinct x-values inside the plotted range to show a distribution."))
   }
-
-  # map raw-data labels of a grouping variable to the labels in the plot data.
-  # Numeric facets / panels are labelled "term = value" in the plot data.
-  map_labels <- function(raw, plot_values) {
-    lev <- unique(as.character(plot_values))
-    key <- sub("^.* = ", "", lev)
-    idx <- match(as.character(raw), lev)
-    idx2 <- match(as.character(raw), key)
-    idx[is.na(idx)] <- idx2[is.na(idx)]
-    list(label = lev[idx], levels = lev)
-  }
-
-  # variables that split the distribution. A variable is used only if the plot
-  # shows more than one level of it and all raw-data labels can be matched
-  split_by <- list()
-  for (v in c("group", "facet", "panel")) {
-    if (.obj_has_name(x, v) && .obj_has_name(rawdat, v) && length(unique(stats::na.omit(x[[v]]))) > 1) {
-      if (identical(v, "group") && isTRUE(attr(x, "continuous.group"))) next
-      m <- map_labels(rawdat[[v]], x[[v]])
-      # raw data may contain groups that are not shown
-      if (identical(v, "group")) {
-        rawdat <- rawdat[!is.na(m$label), , drop = FALSE]
-        m$label <- m$label[!is.na(m$label)]
-      }
-      if (!anyNA(m$label)) {
-        split_by[[v]] <- m
-      }
-    }
-  }
+  sp <- .x_distribution_split(x, rawdat)
+  rawdat <- sp$rawdat
+  split_by <- sp$split_by
   if (nrow(rawdat) == 0) {
     return(skip("Raw data do not match the groups in the plot. No distribution is shown."))
   }
 
   # y-range of everything that is plotted
-  y_values <- c(x$predicted, response)
+  y_values <- c(x$predicted, y_data)
   if (isTRUE(show_ci) && .obj_has_name(x, "conf.low")) {
     y_values <- c(y_values, x$conf.low, x$conf.high)
   }
@@ -1250,12 +1243,11 @@ plot.see_equivalence_test_ggeffects <- function(x,
     return(skip("The y-range is empty. No distribution is shown."))
   }
   # the band is placed below the plotted range, the y-axis is extended
-  band_min <- y_range[1] - height * y_span
-  band_height <- height * y_span
+  band <- c(min = y_range[1] - args$height * y_span, height = args$height * y_span)
 
-  n_groups <- length(split_by$group$levels)
-  has_group_split <- n_groups > 1
   group_levels <- split_by$group$levels
+  n_groups <- length(group_levels)
+  has_group_split <- n_groups > 1
   # one grey level per group for black/white plots
   fills <- if (has_group_split && is_black_white) {
     grDevices::gray.colors(n_groups, start = 0.1, end = 0.7)
@@ -1267,52 +1259,17 @@ plot.see_equivalence_test_ggeffects <- function(x,
   }
 
   if (identical(type, "histogram")) {
-    breaks <- seq(x_range[1], x_range[2], length.out = round(bins) + 1)
-    cells$bin <- pmin(pmax(findInterval(rawdat$x, breaks, rightmost.closed = TRUE), 1L), round(bins))
-    counts <- as.data.frame(table(cells[setdiff(names(cells), "row")]), responseName = "n", stringsAsFactors = FALSE)
-    counts$bin <- as.integer(as.character(counts$bin))
-    counts <- counts[counts$n > 0, , drop = FALSE]
-    # bars of groups are drawn side by side inside each bin, unless the groups
-    # are shown as facets
-    width <- diff(breaks)[1]
-    n_slots <- if (has_group_split && !facets_grp) n_groups else 1
-    bar_slot <- if (n_slots > 1) match(as.character(counts$group), group_levels) - 1 else 0
-    counts$xmin <- breaks[counts$bin] + bar_slot * width / n_slots
-    counts$xmax <- counts$xmin + width / n_slots
-    counts$ymin <- band_min
-    counts$ymax <- band_min + band_height * counts$n / max(counts$n)
-    layer_data <- counts
-    mapping_names <- c("xmin", "xmax", "ymin", "ymax")
-    geom <- ggplot2::geom_rect
+    ld <- .x_distribution_histogram(
+      rawdat, cells, x_range, round(args$bins), band, group_levels, has_group_split && !facets_grp
+    )
   } else {
-    key_cols <- intersect(names(split_by), names(cells))
-    cell_id <- if (length(key_cols) > 0) {
-      do.call(paste, c(lapply(cells[key_cols], as.character), sep = "\r"))
-    } else {
-      rep("all", nrow(cells))
-    }
-    pieces <- lapply(split(seq_len(nrow(cells)), cell_id), function(i) {
-      vals <- rawdat$x[i]
-      if (length(unique(vals)) < 2) {
-        return(NULL)
-      }
-      d <- stats::density(vals, from = x_range[1], to = x_range[2], n = 128)
-      out <- data.frame(x = d$x, value = d$y * length(vals))
-      for (v in key_cols) out[[v]] <- cells[[v]][i[1]]
-      out$cell <- cell_id[i[1]]
-      out
-    })
-    layer_data <- do.call(rbind, pieces)
-    if (is.null(layer_data)) {
+    ld <- .x_distribution_density(rawdat, cells, x_range, band, names(split_by))
+    if (is.null(ld)) {
       return(skip("Not enough distinct x-values per group to show a density. No distribution is shown."))
     }
-    layer_data$ymin <- band_min
-    layer_data$ymax <- band_min + band_height * layer_data$value / max(layer_data$value)
-    mapping_names <- c("x", "ymin", "ymax")
-    geom <- ggplot2::geom_ribbon
   }
-
-  aes_args <- stats::setNames(lapply(mapping_names, str2lang), mapping_names)
+  layer_data <- ld$data
+  aes_args <- stats::setNames(lapply(ld$mapping, str2lang), ld$mapping)
   fill_args <- list(fill = "grey50")
   if (has_group_split) {
     layer_data$group_col <- factor(layer_data$group, levels = group_levels)
@@ -1328,11 +1285,11 @@ plot.see_equivalence_test_ggeffects <- function(x,
   if (identical(type, "density")) {
     aes_args$group <- str2lang("cell")
   }
-  keep <- c(mapping_names, "n", "cell", "group_col", names(split_by))
+  keep <- c(ld$mapping, "n", "cell", "group_col", names(split_by))
   layer_data <- layer_data[, intersect(keep, names(layer_data)), drop = FALSE]
 
   p + do.call(
-    geom,
+    ld$geom,
     c(
       list(
         data = layer_data, mapping = do.call(ggplot2::aes, aes_args),
@@ -1341,6 +1298,115 @@ plot.see_equivalence_test_ggeffects <- function(x,
       fill_args
     )
   )
+}
+
+
+# returns a message if no distribution can be shown, else NULL
+.x_distribution_check <- function(x, rawdat, x_is_factor, log_y) {
+  if (x_is_factor) {
+    return("`show_x_distribution` requires a numeric variable on the x-axis. No distribution is shown.")
+  }
+  if (is.null(rawdat) || !is.numeric(rawdat$x)) {
+    return("`show_x_distribution` requires raw data, which are not available for this model. No distribution is shown.") # nolint
+  }
+  if (isTRUE(log_y)) {
+    return("`show_x_distribution` is not available for `log_y = TRUE`. No distribution is shown.")
+  }
+  NULL
+}
+
+
+# raw data inside the plotted x-range. The predicted values are rounded, so
+# the range is widened by a small tolerance
+.x_distribution_rawdata <- function(rawdat, x_range) {
+  rawdat <- rawdat[!is.na(rawdat$x), , drop = FALSE]
+  tol <- 1e-3 * diff(x_range)
+  rawdat[rawdat$x >= x_range[1] - tol & rawdat$x <= x_range[2] + tol, , drop = FALSE]
+}
+
+
+# map raw-data labels of a grouping variable to the labels in the plot data.
+# Numeric facets / panels are labelled "term = value" in the plot data.
+.x_distribution_labels <- function(raw, plot_values) {
+  lev <- unique(as.character(plot_values))
+  key <- sub("^.* = ", "", lev)
+  idx <- match(as.character(raw), lev)
+  idx2 <- match(as.character(raw), key)
+  idx[is.na(idx)] <- idx2[is.na(idx)]
+  list(label = lev[idx], levels = lev)
+}
+
+
+# variables that split the distribution. A variable is used only if the plot
+# shows more than one level of it and all raw-data labels can be matched
+.x_distribution_split <- function(x, rawdat) {
+  split_by <- list()
+  for (v in c("group", "facet", "panel")) {
+    has_levels <- .obj_has_name(x, v) && .obj_has_name(rawdat, v) && length(unique(stats::na.omit(x[[v]]))) > 1
+    if (!has_levels || (identical(v, "group") && isTRUE(attr(x, "continuous.group")))) {
+      next
+    }
+    m <- .x_distribution_labels(rawdat[[v]], x[[v]])
+    # raw data may contain groups that are not shown
+    if (identical(v, "group")) {
+      rawdat <- rawdat[!is.na(m$label), , drop = FALSE]
+      m$label <- m$label[!is.na(m$label)]
+    }
+    if (!anyNA(m$label)) {
+      split_by[[v]] <- m
+    }
+  }
+  list(rawdat = rawdat, split_by = split_by)
+}
+
+
+# bars of groups are drawn side by side inside each bin, unless the groups
+# are shown as facets
+.x_distribution_histogram <- function(rawdat, cells, x_range, bins, band, group_levels, side_by_side) {
+  breaks <- seq(x_range[1], x_range[2], length.out = bins + 1)
+  cells$bin <- pmin(pmax(findInterval(rawdat$x, breaks, rightmost.closed = TRUE), 1L), bins)
+  counts <- as.data.frame(table(cells[setdiff(names(cells), "row")]), responseName = "n", stringsAsFactors = FALSE)
+  counts$bin <- as.integer(as.character(counts$bin))
+  counts <- counts[counts$n > 0, , drop = FALSE]
+  width <- diff(breaks)[1]
+  n_slots <- if (side_by_side) length(group_levels) else 1
+  bar_slot <- if (n_slots > 1) match(as.character(counts$group), group_levels) - 1 else 0
+  counts$xmin <- breaks[counts$bin] + bar_slot * width / n_slots
+  counts$xmax <- counts$xmin + width / n_slots
+  counts$ymin <- band[["min"]]
+  counts$ymax <- band[["min"]] + band[["height"]] * counts$n / max(counts$n)
+  list(
+    data = counts, mapping = c("xmin", "xmax", "ymin", "ymax"), geom = ggplot2::geom_rect
+  )
+}
+
+
+# one density per cell (combination of group, facet and panel)
+.x_distribution_density <- function(rawdat, cells, x_range, band, key_cols) {
+  key_cols <- intersect(key_cols, names(cells))
+  cell_id <- if (length(key_cols) > 0) {
+    do.call(paste, c(lapply(cells[key_cols], as.character), sep = "\r"))
+  } else {
+    rep("all", nrow(cells))
+  }
+  pieces <- lapply(split(seq_len(nrow(cells)), cell_id), function(i) {
+    vals <- rawdat$x[i]
+    if (length(unique(vals)) < 2) {
+      return(NULL)
+    }
+    d <- stats::density(vals, from = x_range[1], to = x_range[2], n = 128)
+    out <- data.frame(x = d$x, value = d$y * length(vals))
+    for (v in key_cols) out[[v]] <- cells[[v]][i[1]]
+    out$cell <- cell_id[i[1]]
+    out
+  })
+  layer_data <- do.call(rbind, pieces)
+  if (is.null(layer_data)) {
+    return(NULL)
+  }
+  layer_data$ymin <- band[["min"]]
+  layer_data$ymax <- band[["min"]] + band[["height"]] * layer_data$value / max(layer_data$value)
+  list(data = layer_data, mapping = c("x", "ymin", "ymax"), geom = ggplot2::geom_ribbon)
 }
 
 # normalise `show_x_distribution` and `x_distribution_args`
@@ -1421,25 +1487,8 @@ plot.see_equivalence_test_ggeffects <- function(x,
   # dots / lines for marginal effects
 
   if (!is.null(rawdat)) {
-    # recode binary response to numeric? if so, make sure it starts with 0
-    if (identical(attributes(x)$logistic, "1")) {
-      lowest <- 0
-    } else {
-      lowest <- NULL
-    }
-    # make sure response is numeric
-    rawdat$response <- .factor_to_numeric(rawdat$response, lowest = lowest)
-
-    # transform response when offset is used, to match predictions
-    offset_term <- attr(x, "offset", exact = TRUE)
-    if (!is.null(offset_term)) {
-      fixed_offset <- attributes(x)$condition
-      if (offset_term %in% names(fixed_offset)) {
-        fixed_value <- fixed_offset[[offset_term]]
-        offset_values <- attributes(x)$offset_values
-        rawdat$response <- (rawdat$response / offset_values) * fixed_value
-      }
-    }
+    # numeric response, rescaled when an offset is fixed
+    rawdat <- .prepare_response(x, rawdat)
 
     # check if we have a group-variable with at least two groups
     if (.obj_has_name(rawdat, "group")) {
