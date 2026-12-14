@@ -4,8 +4,7 @@ skip_if_not_installed("bife")
 data("psid", package = "bife")
 m <- bife::bife(
   LFP ~ AGE + I(INCH / 1000) + KID1 + KID2 + KID3 | ID,
-  data = psid,
-  bias_corr = "ana"
+  data = psid
 )
 
 test_that("ggpredict() supports bife models", {
