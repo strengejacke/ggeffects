@@ -66,3 +66,54 @@ withr::with_environment(
     expect_true(all(out$conf.low[1:6] < -170))
   })
 )
+
+test_that("ggpredict, gamlss with random() term and interaction", {
+  # strengejacke/ggeffects#224: random() terms return confidence intervals
+  skip_if_not_installed("withr")
+  set.seed(2)
+  dat <- data.frame(
+    y = rnorm(200),
+    x = rnorm(200),
+    g = factor(sample(letters[1:5], 200, replace = TRUE)),
+    s = factor(sample(c("u", "v"), 200, replace = TRUE))
+  )
+  # gamlss predict() re-evaluates the model call in the global environment
+  assign("dat", dat, envir = .GlobalEnv)
+  withr::defer(rm("dat", envir = .GlobalEnv))
+  m <- suppressMessages(gamlss::gamlss(y ~ x * s + gamlss::random(g), data = dat))
+  p <- suppressMessages(ggpredict(m, c("x", "s")))
+  expect_named(p, c("x", "predicted", "std.error", "conf.low", "conf.high", "group"))
+  expect_false(anyNA(p$std.error))
+  expect_true(all(p$conf.low < p$predicted & p$predicted < p$conf.high))
+  grid <- data_grid(m, c("x", "s"))
+  expect_equal(
+    sort(p$predicted),
+    sort(unname(predict(m, newdata = grid))),
+    tolerance = 1e-3,
+    ignore_attr = TRUE
+  )
+})
+
+test_that("ggpredict, gamlss with re() term returns predictions without intervals", {
+  # strengejacke/ggeffects#224: re() has no usable vcov, documented behaviour
+  skip_if_not_installed("withr")
+  set.seed(2)
+  dat <- data.frame(
+    y = rnorm(200),
+    x = rnorm(200),
+    g = factor(sample(letters[1:5], 200, replace = TRUE)),
+    s = factor(sample(c("u", "v"), 200, replace = TRUE))
+  )
+  # gamlss predict() re-evaluates the model call in the global environment
+  assign("dat", dat, envir = .GlobalEnv)
+  withr::defer(rm("dat", envir = .GlobalEnv))
+  withr::with_package("gamlss", {
+    m <- suppressMessages(gamlss(y ~ re(fixed = ~ x * s, random = ~ 1 | g), data = dat))
+    expect_message(
+      p <- suppressWarnings(ggpredict(m, c("x", "s"))),
+      regex = "variance-covariance"
+    )
+  })
+  expect_false(anyNA(p$predicted))
+  expect_false("conf.low" %in% colnames(p))
+})

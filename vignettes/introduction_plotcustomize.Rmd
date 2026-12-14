@@ -161,3 +161,26 @@ For black-and-white plots with categorical x-axis:
 plot(dat_categorical, colors = "bw") +
   scale_shape_manual(values = 1:3, labels = c("-1 SD", "Mean", "+1 SD"))
 ```
+
+## Line Types by Significance of the Slope
+
+`plot()` has no argument that changes the line type based on a test. To mark lines whose slope does not differ from zero, test the slope of each group with `test_predictions(model, "x", by = "group", test = NULL)` and map the result to the line type. The null hypothesis is a slope of zero in each group, and the cut-off is chosen by you (here `p < 0.05`). This requires the **marginaleffects** package.
+
+```{r eval = requireNamespace("marginaleffects", quietly = TRUE)}
+m_iris <- lm(Petal.Length ~ Sepal.Length * Species, data = iris)
+pr <- predict_response(m_iris, c("Sepal.Length", "Species"))
+
+# slope of Sepal.Length in each species, tested against zero
+slopes <- test_predictions(m_iris, "Sepal.Length", by = "Species", test = NULL)
+slopes
+
+# solid line for slopes with p < 0.05, dashed line otherwise
+linetypes <- ifelse(slopes$p.value < 0.05, "solid", "dashed")
+names(linetypes) <- slopes$Species
+
+ggplot(pr, aes(x = x, y = predicted, ymin = conf.low, ymax = conf.high,
+               color = group, fill = group, linetype = group)) +
+  geom_ribbon(alpha = 0.1, color = NA) +
+  geom_line() +
+  scale_linetype_manual(values = linetypes)
+```
