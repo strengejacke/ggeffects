@@ -227,6 +227,10 @@
     ),
     offset_term
   )
+  # metafor returns the effect size (response) as dispersion component
+  if (inherits(model, "rma")) {
+    model_predictors <- setdiff(model_predictors, insight::find_response(model))
+  }
   if (inherits(model, "wbm")) {
     model_predictors <- unique(c(
       insight::find_response(model),
