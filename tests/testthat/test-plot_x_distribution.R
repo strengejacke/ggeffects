@@ -205,3 +205,23 @@ test_that("show_x_distribution is sized from the rescaled raw data of an offset 
   expect_equal(max(rd$ymax), lo, tolerance = 1e-8)
   expect_equal(unique(rd$ymin), lo - 0.15 * (hi - lo), tolerance = 1e-8)
 })
+
+test_that("show_x_distribution lies below collapsed random effects data", {
+  skip_if_not_installed("lme4")
+  data(efc, package = "ggeffects")
+  m <- lme4::lmer(neg_c_7 ~ barthtot + (1 | e15relat), data = efc)
+  p <- plot(predict_response(m, "barthtot"), collapse_group = TRUE, show_x_distribution = TRUE)
+  expect_lte(max(rect_data(p)$data$ymax), point_range(p)[1] + 1e-8)
+})
+
+test_that("show_x_distribution lies below vertically jittered points", {
+  data(efc, package = "ggeffects")
+  set.seed(759)
+  efc$yi <- as.integer(efc$neg_c_7 > 12)
+  m <- glm(yi ~ barthtot, data = efc, family = binomial())
+  p <- plot(
+    predict_response(m, "barthtot"),
+    show_data = TRUE, jitter = 0.2, show_x_distribution = TRUE
+  )
+  expect_lte(max(rect_data(p)$data$ymax), point_range(p)[1] + 1e-8)
+})

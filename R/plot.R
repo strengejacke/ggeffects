@@ -582,11 +582,20 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
   # get raw data
   rawdat <- attr(x, "rawdata", exact = TRUE)
   if (!is.null(x_distribution)) {
-    # y-values of raw data and partial residuals as plotted
+    # y-values of raw data, partial residuals and random effects group data
+    # as plotted
+    re_data <- attr(x, "random_effects_data", exact = TRUE)
     y_data <- c(
       if (show_data) .prepare_response(x, rawdat)$response,
-      if (isTRUE(residuals)) attr(x, "residual_data", exact = TRUE)$predicted
+      if (isTRUE(residuals)) attr(x, "residual_data", exact = TRUE)$predicted,
+      if (!is.null(re_data)) {
+        if ("response" %in% names(re_data)) re_data$response else re_data$predicted
+      }
     )
+    # vertical jitter moves points by up to `jitter[2]` data units
+    if (!is.null(jitter) && length(y_data) > 0 && is.numeric(jitter) && length(jitter) == 2) {
+      y_data <- range(y_data, na.rm = TRUE) + c(-1, 1) * jitter[2]
+    }
     p <- .add_x_distribution_to_plot(
       p, x, rawdat, x_is_factor, has_groups, facets_grp, is_black_white,
       log_y, show_ci, y_data, x_distribution$type, x_distribution$args, verbose
@@ -1428,7 +1437,8 @@ plot.see_equivalence_test_ggeffects <- function(x,
   if (!is.numeric(args$bins) || length(args$bins) != 1 || is.na(args$bins) || args$bins < 1) {
     insight::format_error("`x_distribution_args$bins` must be a single positive number.")
   }
-  if (!is.numeric(args$height) || length(args$height) != 1 || is.na(args$height) || args$height <= 0 || args$height > 1) {
+  if (!is.numeric(args$height) || length(args$height) != 1 || is.na(args$height) ||
+    args$height <= 0 || args$height > 1) {
     insight::format_error("`x_distribution_args$height` must be a single number between 0 and 1.")
   }
   list(type = show, args = args)
