@@ -14,7 +14,7 @@
 #' mean. If the response was transformed (e.g. `log(y)`) and predictions were
 #' back-transformed (`back_transform = TRUE`), the derivative of the
 #' back-transformation is applied as well, using the same delta method as in
-#' [`test_predictions()`]. Standard errors are returned unchanged, with a
+#' [test_predictions()]. Standard errors are returned unchanged, with a
 #' warning, if they cannot be transformed (e.g. for bias-corrected marginal
 #' predictions). `margin = "empirical"` returns no standard errors.
 #' @inheritParams base::as.data.frame
@@ -108,8 +108,9 @@ as.data.frame.ggeffects <- function(x,
     !isTRUE(all.equal(as.vector(untransformed), as.vector(predicted)))
   mu <- if (back_transformed) untransformed else predicted
   eta <- .safe(link_function(mu))
-  if (is.null(eta) || length(eta) != length(mu) ||
-    !isTRUE(all.equal(as.vector(link_inverse(eta)), as.vector(mu), tolerance = 1e-6))) {
+  round_trip <- !is.null(eta) && length(eta) == length(mu) &&
+    isTRUE(all.equal(as.vector(link_inverse(eta)), as.vector(mu), tolerance = 1e-6))
+  if (!round_trip) {
     insight::format_warning("Could not transform standard errors to the response scale. They are returned unchanged.")
     return(std_error)
   }

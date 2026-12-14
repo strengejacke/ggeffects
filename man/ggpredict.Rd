@@ -113,9 +113,12 @@ transforms them to the response scale with the delta method, i.e. the
 standard error is multiplied by the derivative of the inverse link function
 at the predicted value (for a logit link, \code{se * p * (1 - p)}). Confidence
 intervals are not changed. This applies to predictions of the conditional
-mean (and is skipped with a warning if the stored predictions are not the
-inverse link of themselves, e.g. for back-transformed or marginal
-predictions).}
+mean. If the response was transformed (e.g. \code{log(y)}) and predictions were
+back-transformed (\code{back_transform = TRUE}), the derivative of the
+back-transformation is applied as well, using the same delta method as in
+\code{\link[=test_predictions]{test_predictions()}}. Standard errors are returned unchanged, with a
+warning, if they cannot be transformed (e.g. for bias-corrected marginal
+predictions). \code{margin = "empirical"} returns no standard errors.}
 
 \item{model}{A model object, or a list of model objects.}
 
