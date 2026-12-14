@@ -30,7 +30,13 @@
 #'
 #' * A data frame with custom contrasts. See 'Examples'.
 #'
-#' * `NULL`, in which case simple contrasts are computed.
+#' * `NULL`, in which case simple contrasts are computed. If the first focal
+#'   term is numeric and there is no further focal term, this is the (average)
+#'   slope of that term. With a further categorical focal term, the contrasts
+#'   are the slope of each level minus the average slope over all levels (like
+#'   `"contrast"`), not the slopes of the levels. To get the slope per level,
+#'   pass the categorical term in `by`, e.g.
+#'   `test_predictions(model, "x", by = "group", test = NULL)`.
 #' @param test_args Optional arguments passed to `test`, typically provided as
 #' named list. Only applies to those options that use the **emmeans** package
 #' as backend, e.g. if `test = "interaction"`, `test_args` will be passed to

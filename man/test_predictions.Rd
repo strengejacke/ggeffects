@@ -84,7 +84,13 @@ the \code{test_args} argument.
 equally-spaced factor levels.
 }
 \item A data frame with custom contrasts. See 'Examples'.
-\item \code{NULL}, in which case simple contrasts are computed.
+\item \code{NULL}, in which case simple contrasts are computed. If the first focal
+term is numeric and there is no further focal term, this is the (average)
+slope of that term. With a further categorical focal term, the contrasts
+are the slope of each level minus the average slope over all levels (like
+\code{"contrast"}), not the slopes of the levels. To get the slope per level,
+pass the categorical term in \code{by}, e.g.
+\code{test_predictions(model, "x", by = "group", test = NULL)}.
 }}
 
 \item{test_args}{Optional arguments passed to \code{test}, typically provided as
