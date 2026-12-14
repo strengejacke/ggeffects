@@ -567,9 +567,16 @@ associated.
 Predictions are made on the scale of the model's family. A binary (0/1)
 outcome fitted with a count family, for example \code{poisson(link = "log")},
 is modelled as a rate, so predicted values are expected counts and can
-exceed 1. They are not probabilities. For probabilities, fit the model with
-\code{family = binomial()}. A Poisson model of a binary outcome
-estimates risk ratios. Predicted values above 1 cannot be probabilities.
+exceed 1. They are not probabilities. Alternatives:
+\itemize{
+\item For probabilities, fit the model with \code{family = binomial()}. Predictions
+are then bounded by 0 and 1.
+\item For risk ratios, fit a modified Poisson model, i.e. \code{poisson(link = "log")}
+with a robust variance estimator. The exponentiated coefficients are risk
+ratios, but the predictions are still expected counts and are not bounded
+by 1. Use a binomial model with a log link (\code{binomial(link = "log")}) if
+bounded predictions are required, which may fail to converge.
+}
 }
 
 \section{Averaged model predictions (package \strong{MuMIn})}{
