@@ -1208,8 +1208,9 @@ plot.see_equivalence_test_ggeffects <- function(x,
           stats::setNames(list(fixed_value), offset_term),
           baseenv()
         ))
-        if (identical(attributes(x)$link, "log") && length(offset_linpred) == nrow(rawdat) &&
-          is.numeric(fixed_lp) && length(fixed_lp) == 1) {
+        use_linpred <- identical(attributes(x)$link, "log") && length(offset_linpred) == nrow(rawdat) &&
+          is.numeric(fixed_lp) && length(fixed_lp) == 1
+        if (use_linpred) {
           rawdat$response <- rawdat$response * exp(fixed_lp - offset_linpred)
         } else {
           rawdat$response <- (rawdat$response / offset_values) * fixed_value
