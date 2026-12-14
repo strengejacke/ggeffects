@@ -116,11 +116,8 @@ test_that("log(y + c) and sqrt(y + c) responses are back-transformed without ale
   )
   for (name in names(models)) {
     m <- models[[name]]
-    expect_message(
-      out <- predict_response(m, "x [0, 2, 4]"),
-      regex = "Back-transforming",
-      info = name
-    )
+    expect_message(predict_response(m, "x [0, 2, 4]"), regex = "Back-transforming", info = name)
+    out <- suppressMessages(predict_response(m, "x [0, 2, 4]"))
     expect_no_match(
       testthat::capture_messages(predict_response(m, "x [0, 2, 4]")),
       "could not be determined"
@@ -160,4 +157,21 @@ test_that("raw data are found for log(c + y) responses", {
   r2 <- attr(predict_response(m, "x [0, 2, 4]", back_transform = FALSE, verbose = FALSE), "rawdata")
   expect_equal(sort(r1$response), sort(d$y), tolerance = 1e-6)
   expect_equal(sort(r2$response), sort(log(d$y + 0.5)), tolerance = 1e-6)
+})
+
+
+test_that("no raw data for responses where the model frame lacks the response and no constant is known", {
+  set.seed(1)
+  d <- data.frame(x = runif(100, 0, 5))
+  d$y <- rpois(100, exp(0.3 + 0.3 * d$x)) + 1
+  models <- list(
+    log_div = lm(log(y / 100) ~ x, data = d),
+    exp_div = lm(exp(y / 100) ~ x, data = d),
+    log_mult = lm(log(y * 2) ~ x, data = d),
+    rank = lm(rank(y) ~ x, data = d)
+  )
+  for (name in names(models)) {
+    out <- suppressMessages(predict_response(models[[name]], "x [0, 2, 4]", verbose = FALSE))
+    expect_null(attr(out, "rawdata"), info = name)
+  }
 })

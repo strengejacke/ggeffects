@@ -13,9 +13,12 @@
   alerted that the transformation functions "could not be determined", although
   predictions were back-transformed correctly. The alert is gone and the usual
   back-transformation message is shown. With `back_transform = FALSE`, raw data
-  in plots were transformed as `log(y) + c` instead of `log(y + c)` (also for
-  `log(y + 1)` and `sqrt(y + c)`). Responses like `log(0.5 + y)` no longer
-  fail, and their raw data are found.
+  in plots stayed untransformed for `log(y + 0.5)` and `sqrt(y + c)`, and were
+  `log(y) + 1` for `log(y + 1)`, so points disagreed with the predictions. They
+  are now `log(y + c)` and `sqrt(y + c)`. Responses like `log(0.5 + y)` no
+  longer fail, and their raw data are found. Raw data are still not returned
+  for other transformations that the model frame does not hold, like
+  `log(y / 100)`.
 
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
