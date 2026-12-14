@@ -33,6 +33,7 @@ Suggests:
     aod,
     bayestestR,
     betareg,
+    bife,
     brglm,
     brglm2,
     brms,
