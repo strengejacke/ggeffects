@@ -433,7 +433,7 @@
 # standard errors on the transformed scale, multiplied by the derivative of
 # the back-transformation (as done by `.back_transform_response()`) at the
 # untransformed predictions
-.se_back_transformed <- function(model, predicted, untransformed, std_error) {
+.se_back_transformed <- function(model, predicted, untransformed, std_error, response.name = NULL) {
   if (is.null(std_error) || is.null(untransformed) || length(untransformed) != length(predicted)) {
     return(std_error)
   }
@@ -442,6 +442,7 @@
       model,
       data.frame(predicted = x),
       back_transform = TRUE,
+      response.name = response.name,
       verbose = FALSE
     )$predicted
   }
