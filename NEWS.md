@@ -2,6 +2,8 @@
 
 ## New features
 
+* `plot()` gets the argument `show_slope`. If `TRUE`, the slope of linear associations is added to the labels of the groups, e.g. `"low (b = 0.52)"` (#195). The default is unchanged.
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
