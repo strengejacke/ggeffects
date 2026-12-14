@@ -9,6 +9,11 @@
 
 ## Bug fixes
 
+* `test_predictions(engine = "ggeffects")` failed with the error "replacement has
+  2 rows, data has 1" for predictions with four or more focal terms. Pairwise
+  comparisons now use all focal terms, and `as.data.frame(terms_to_colnames =
+  TRUE)` renames the columns of the fourth and fifth focal term (#648).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
