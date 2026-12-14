@@ -26,33 +26,17 @@ get_predictions.coxph <- function(model,
 
 
 get_predictions_survival <- function(model, data_grid, ci_level, type, terms, ...) {
-  # does user want standard errors?
   se <- !is.null(ci_level) && !is.na(ci_level)
-
-  # compute ci, two-ways
-  if (!is.null(ci_level) && !is.na(ci_level))
-    ci <- (1 + ci_level) / 2
-  else
-    ci <- 0.975
-
-  # degrees of freedom
-  dof <- .get_df(model)
-  tcrit <- stats::qt(ci, df = dof)
+  level <- if (se) ci_level else 0.95
 
   insight::check_if_installed("survival")
-
-  # get survial probabilities and cumulative hazards
-
   prdat <- survival::survfit(
     model,
     newdata = data_grid,
-    se.fit = TRUE,
-    conf.int = ci,
+    se.fit = se,
+    conf.int = level,
     ...
   )
-
-  # check what user requested and either return surv probs
-  # or cumulative hazards, including CI
 
   if (type == "survival") {
     pr <- prdat$surv
@@ -60,15 +44,20 @@ get_predictions_survival <- function(model, data_grid, ci_level, type, terms, ..
     upper <- prdat$upper
   } else {
     pr <- prdat$cumhaz
-    lower <- pr - tcrit * prdat$std.err
-    upper <- pr + tcrit * prdat$std.err
-    # ugly fix...
-    pr[which(pr < 0)] <- 0
-    lower[which(lower < 0)] <- 0
-    upper[which(upper < 0)] <- 0
-    # copy standard errors
-    attr(data_grid, "std.error") <- prdat$std.err
+    lower <- upper <- NULL
+    if (se) {
+      tcrit <- stats::qt((1 + level) / 2, df = .get_df(model))
+      lower <- pmax(pr - tcrit * prdat$std.err, 0)
+      upper <- pmax(pr + tcrit * prdat$std.err, 0)
+    }
+    pr <- pmax(pr, 0)
   }
+
+  # survfit() drops the matrix dimension when there is only one curve.
+  pr <- as.matrix(pr)
+  has_ci <- !is.null(lower) && !is.null(upper)
+  lower <- if (has_ci) as.matrix(lower) else matrix(NA_real_, nrow(pr), ncol(pr))
+  upper <- if (has_ci) as.matrix(upper) else matrix(NA_real_, nrow(pr), ncol(pr))
 
   # Now we need the groups, as survfit() only returns numeric indices
 
@@ -92,8 +81,7 @@ get_predictions_survival <- function(model, data_grid, ci_level, type, terms, ..
 
   if (min(out$time, na.rm = TRUE) > 1) {
     predicted <- as.numeric(type == "survival")
-    conf.low <- as.numeric(type == "survival")
-    conf.high <- as.numeric(type == "survival")
+    conf.low <- conf.high <- if (has_ci) predicted else NA_real_
 
     dat <- expand.grid(lapply(out[clean_terms], unique))
     names(dat) <- clean_terms
@@ -105,7 +93,8 @@ get_predictions_survival <- function(model, data_grid, ci_level, type, terms, ..
   }
 
   # sanity check - don't return NA
-  out[stats::complete.cases(out), ]
+  required <- if (has_ci) names(out) else setdiff(names(out), c("conf.low", "conf.high"))
+  out[stats::complete.cases(out[required]), , drop = FALSE]
 }
 
 

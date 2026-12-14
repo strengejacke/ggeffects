@@ -53,6 +53,9 @@
 
 * Preserve prediction rows when checking labels for plots and summaries.
 
+* Cox survival and cumulative hazard predictions work for a single covariate
+  profile and respect the requested confidence level (#223).
+
 * For binomial-logit `glmmTMB` models with one random intercept and no
   zero inflation, `ggpredict(bias_correction = TRUE)` averages fixed-effect
   predictions over the fitted random-intercept distribution by default and
