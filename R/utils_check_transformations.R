@@ -146,10 +146,18 @@
 
 
 # offset passed as `offset` argument of lme4::lmer() and glmer(), evaluated in
-# the data grid. `predict()` ignores it for new data.
+# the data grid. `predict()` ignores it for new data with lme4 2.1-0 and
+# earlier (lme4/lme4#447). Only offsets whose variables are columns of the data
+# grid are used, because a vector of the same length as the grid is not
+# aligned with its rows.
 .call_offset_values <- function(model, data_grid) {
+  # lme4 >= 2.1-1 includes the offset argument in predict(newdata =) itself
+  # (lme4/lme4#447, lme4/lme4#1022)
+  if (utils::packageVersion("lme4") >= "2.1.1") {
+    return(NULL)
+  }
   off_call <- .safe(insight::get_call(model)$offset)
-  if (is.null(off_call) || is.null(data_grid)) {
+  if (is.null(off_call) || is.null(data_grid) || !all(all.vars(off_call) %in% colnames(data_grid))) {
     return(NULL)
   }
   values <- .safe(eval(off_call, data_grid, environment(stats::formula(model))))

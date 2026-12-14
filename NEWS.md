@@ -19,9 +19,11 @@
 
 * `ggpredict()` for `lme4::lmer()` and `glmer()` models ignored an offset that
   was passed as `offset` argument (e.g. `glmer(y ~ x + (1 | g), offset = log(expo))`)
-  when predicting for new data, because `predict()` drops it. The offset is now
-  evaluated in the data grid and added on the link scale, so `condition = c(expo = 10)`
-  changes the predictions. Offsets in the formula were not affected.
+  when predicting for new data with lme4 2.1-0 and earlier, because `predict()`
+  drops it (lme4/lme4#447, fixed for lme4 2.1-1 in lme4/lme4#1022). The offset is
+  now evaluated in the data grid and added on the link scale, so
+  `condition = c(expo = 10)` changes the predictions. With lme4 2.1-1 and later,
+  `predict()` applies the offset itself. Offsets in the formula were not affected.
 
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale

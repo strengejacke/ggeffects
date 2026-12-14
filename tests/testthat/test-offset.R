@@ -150,3 +150,25 @@ test_that("raw data are rates for offset expressions with a constant or a namesp
     expect_equal(out$predicted, unname(exp(b[1] + b[2] * out$x + log(fixed / unit))), tolerance = 1e-6, info = name)
   }
 })
+
+
+test_that("glmer offset argument is evaluated in the data grid only (lme4 2.1-0 and earlier)", {
+  skip_if_not_installed("lme4")
+  set.seed(1)
+  d <- data.frame(x = runif(150, 0, 10), expo = round(runif(150, 1, 20)), g = factor(rep(1:15, each = 10)))
+  d$y <- rpois(150, d$expo * exp(-1 + 0.2 * d$x))
+  m <- suppressMessages(lme4::glmer(y ~ x + (1 | g), offset = log(expo), family = poisson, data = d))
+  # without `condition`, the offset variable is found and glmer() gives the
+  # same predictions as glm() with the same offset argument
+  mg <- glm(y ~ x, offset = log(expo), family = poisson, data = d)
+  out <- suppressMessages(ggpredict(m, "x [0, 5, 10]"))
+  expect_equal(out$predicted, suppressMessages(ggpredict(mg, "x [0, 5, 10]"))$predicted, tolerance = 1e-2)
+  expect_identical(attributes(out)$offset, "expo")
+  # an offset vector that is not a column of the data grid is not added
+  # row-wise (with lme4 2.1-1 and later, predict() fails for such offsets)
+  skip_if(utils::packageVersion("lme4") >= "2.1.1")
+  d2 <- d
+  m2 <- suppressMessages(lme4::glmer(y ~ x + (1 | g), offset = log(d2$expo), family = poisson, data = d))
+  out <- suppressMessages(ggpredict(m2, "x [all]"))
+  expect_false(is.unsorted(out$predicted))
+})
