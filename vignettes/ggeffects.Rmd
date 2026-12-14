@@ -294,7 +294,7 @@ curves <- survfit(m, newdata = data_grid(m, c("sex", "ph.ecog")))
 quantile(curves, probs = 0.25)
 ```
 
-To mark such a threshold in the plot, take the first time at which the predicted survival probability reaches the threshold in each group and add dashed lines with **ggplot2**. The result matches `quantile()` above.
+To mark such a threshold in the plot, take the first time at which the predicted survival probability reaches the threshold in each sex and add dashed lines with **ggplot2**. The curves are drawn for one covariate profile, namely mean age and `ph.ecog = "good"`. The times therefore match the rows of `quantile()` above that have `ph.ecog = "good"` (rows 1 and 2).
 
 ```{r}
 d <- as.data.frame(predict_response(m, "sex", type = "survival"))
@@ -309,6 +309,17 @@ plot(predict_response(m, "sex", type = "survival")) +
     data = t25, ggplot2::aes(x = time, xend = time, y = 0, yend = 0.75),
     linetype = "dashed", inherit.aes = FALSE
   )
+```
+
+The times above belong to that profile. To obtain the time at which a given share of each group has died, average the fitted survival curves over the observed covariates of the group. The first time at which the averaged curve is at or below 0.75 is the 25th percentile of the group, and the same computation on all observations gives the overall value.
+
+```{r}
+time_at <- function(data, surv = 0.75) {
+  curves <- survfit(m, newdata = data)
+  curves$time[which(rowMeans(curves$surv) <= surv)[1]]
+}
+sapply(split(lung2, lung2$sex), time_at)
+time_at(lung2)
 ```
 
 # Labelling the data
