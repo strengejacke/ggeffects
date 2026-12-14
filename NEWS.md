@@ -2,7 +2,7 @@
 
 ## New features
 
-* `ggpredict()` supports `metafor::rma()` models. Predictions, standard errors and confidence intervals match `predict.rma()`, `ci_level` sets the confidence level, and `interval = "prediction"` returns prediction intervals. This requires a version of *insight* where `get_predicted()` accepts new data for `rma` models (#30).
+* `ggpredict()` supports `metafor::rma()` and `metafor::rma.mv()` models. Predictions, standard errors and confidence intervals match `metafor::predict()`, `ci_level` sets the confidence level, and `interval = "prediction"` returns prediction intervals. Robust variances from *clubSandwich* are not used (#30).
 
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
