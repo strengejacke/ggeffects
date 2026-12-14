@@ -2,6 +2,12 @@
 
 ## New features
 
+* `plot()` gets the arguments `show_x_distribution`, `x_distribution_bins` and
+  `x_distribution_height`. With `show_x_distribution = TRUE`, a histogram of the
+  numeric x-axis predictor is drawn in a band at the bottom of each panel, per
+  group when there is a grouping variable, to show where the data support the
+  predictions (#82).
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting

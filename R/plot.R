@@ -24,6 +24,22 @@
 #'   predicted values are *not* back-transformed (i.e. if `back_transform = FALSE`),
 #'   the raw data points are plotted on the transformed scale, i.e. same scale
 #'   as the predictions.
+#' @param show_x_distribution Logical, if `TRUE`, the distribution of the
+#'   (numeric) predictor on the x-axis is shown as a histogram in a band at the
+#'   bottom of each panel, to show where the model has support in the data
+#'   (Hainmueller et al. 2019). The histogram is computed from the raw data
+#'   of the model. If there is a grouping variable, bars are drawn per group
+#'   (side by side within each bin), and per facet or panel. Bar heights are
+#'   the counts per bin, scaled such that the highest bar fills
+#'   `x_distribution_height` of the range of the plotted y-values. For a
+#'   continuous grouping variable (e.g. mean +/- 1 SD), the raw data are not
+#'   split by group. Requires a numeric x-axis variable and raw data, and is
+#'   not available if `log_y = TRUE`; otherwise a message is shown and the
+#'   histogram is omitted.
+#' @param x_distribution_bins Number of bins of the histogram when
+#'   `show_x_distribution = TRUE`.
+#' @param x_distribution_height Height of the highest histogram bar, as
+#'   proportion of the range of the plotted y-values (between 0 and 1).
 #' @param data_labels Logical, if `TRUE` and row names in data are available,
 #'   data points will be labelled by their related row name.
 #' @param limit_range Logical, if `TRUE`, limits the range of the prediction
@@ -152,6 +168,10 @@
 #'
 #' # show all color palettes
 #' show_palettes()
+#' @references
+#' Hainmueller J, Mummolo J, Xu Y. How Much Should We Trust Estimates from
+#' Multiplicative Interaction Models? Simple Tools to Improve Empirical
+#' Practice. Political Analysis. 2019;27(2):163-192.
 #' @export
 plot.ggeffects <- function(x,
                            # uncertainty
@@ -161,6 +181,9 @@ plot.ggeffects <- function(x,
                            show_data = FALSE,
                            show_residuals = FALSE,
                            show_residuals_line = FALSE,
+                           show_x_distribution = FALSE,
+                           x_distribution_bins = 20,
+                           x_distribution_height = 0.15,
                            data_labels = FALSE,
                            limit_range = FALSE,
                            collapse_group = FALSE,
@@ -392,6 +415,9 @@ plot.ggeffects <- function(x,
     label.data = data_labels,
     residuals = show_residuals,
     residuals.line = show_residuals_line,
+    show_x_distribution = show_x_distribution,
+    x_distribution_bins = x_distribution_bins,
+    x_distribution_height = x_distribution_height,
     show_title = show_title,
     show_x_title = show_x_title,
     show_y_title = show_y_title,
@@ -461,7 +487,8 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
                        show_data, label.data, residuals, residuals.line, show_title,
                        show_x_title, show_y_title, show_legend, log_y, y.breaks,
                        y.limits, use_theme, n_rows = NULL, latent_thresholds,
-                       verbose = TRUE, sort_x = "none", ...) {
+                       verbose = TRUE, sort_x = "none", show_x_distribution = FALSE,
+                       x_distribution_bins = 20, x_distribution_height = 0.15, ...) {
   # for plotting, we need to convert groups/facets into factors
   if (.obj_has_name(x, "group") && is.character(x$group)) {
     x$group <- factor(x$group, levels = unique(x$group))
@@ -548,10 +575,21 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
     single_color <- FALSE
   }
 
-  # plot raw data points -----
+  # plot distribution of x -----
 
   # get raw data
   rawdat <- attr(x, "rawdata", exact = TRUE)
+  if (isTRUE(show_x_distribution)) {
+    p <- .add_x_distribution_to_plot(
+      p, x, rawdat, x_is_factor, has_groups, log_y, show_ci,
+      if (show_data) rawdat$response, x_distribution_bins,
+      x_distribution_height, verbose
+    )
+  }
+
+
+  # plot raw data points -----
+
   if (show_data) {
     p <- .add_raw_data_to_plot(
       p, x, rawdat, label.data, ci_style, dot_alpha, dot_size, dot_shape,
@@ -1131,6 +1169,132 @@ plot.see_equivalence_test_ggeffects <- function(x,
   }
 
   plot + ggplot2::scale_x_continuous(breaks = x_breaks, labels = x_lab)
+}
+
+
+
+# Histogram of the x-axis predictor in a band at the bottom of each panel.
+# Counts are computed from the raw data and drawn with `geom_rect()`.
+.add_x_distribution_to_plot <- function(p, x, rawdat, x_is_factor, has_groups,
+                                        log_y, show_ci, response, bins, height,
+                                        verbose = TRUE) {
+  skip <- function(msg) {
+    if (verbose) insight::format_alert(msg)
+    p
+  }
+  if (x_is_factor) {
+    return(skip("`show_x_distribution = TRUE` requires a numeric variable on the x-axis. No histogram is shown."))
+  }
+  if (is.null(rawdat) || !is.numeric(rawdat$x)) {
+    return(skip("`show_x_distribution = TRUE` requires raw data, which are not available for this model. No histogram is shown.")) # nolint
+  }
+  if (isTRUE(log_y)) {
+    return(skip("`show_x_distribution = TRUE` is not available for `log_y = TRUE`. No histogram is shown."))
+  }
+  if (!is.numeric(bins) || length(bins) != 1 || is.na(bins) || bins < 1) {
+    insight::format_error("`x_distribution_bins` must be a single positive number.")
+  }
+  if (!is.numeric(height) || length(height) != 1 || is.na(height) || height <= 0 || height > 1) {
+    insight::format_error("`x_distribution_height` must be a single number between 0 and 1.")
+  }
+  rawdat <- rawdat[!is.na(rawdat$x), , drop = FALSE]
+  if (nrow(rawdat) == 0 || length(unique(rawdat$x)) < 2) {
+    return(skip("Not enough distinct x-values to show a histogram."))
+  }
+
+  # map raw-data labels of a grouping variable to the labels in the plot data.
+  # Numeric facets / panels are labelled "term = value" in the plot data.
+  map_labels <- function(raw, plot_values) {
+    lev <- unique(as.character(plot_values))
+    key <- sub("^.* = ", "", lev)
+    idx <- match(as.character(raw), lev)
+    idx2 <- match(as.character(raw), key)
+    idx[is.na(idx)] <- idx2[is.na(idx)]
+    list(label = lev[idx], levels = lev)
+  }
+
+  # variables that split the histogram. A variable is used only if the plot
+  # shows more than one level of it and all raw-data labels can be matched
+  split_by <- list()
+  for (v in c("group", "facet", "panel")) {
+    if (.obj_has_name(x, v) && .obj_has_name(rawdat, v) && length(unique(stats::na.omit(x[[v]]))) > 1) {
+      if (identical(v, "group") && isTRUE(attr(x, "continuous.group"))) next
+      m <- map_labels(rawdat[[v]], x[[v]])
+      # raw data may contain groups that are not shown
+      if (identical(v, "group")) {
+        rawdat <- rawdat[!is.na(m$label), , drop = FALSE]
+        m$label <- m$label[!is.na(m$label)]
+      }
+      if (!anyNA(m$label)) {
+        split_by[[v]] <- m
+      }
+    }
+  }
+  if (nrow(rawdat) == 0) {
+    return(skip("Raw data do not match the groups in the plot. No histogram is shown."))
+  }
+
+  breaks <- seq(min(rawdat$x), max(rawdat$x), length.out = round(bins) + 1)
+  bin <- findInterval(rawdat$x, breaks, rightmost.closed = TRUE)
+  cells <- data.frame(bin = bin, stringsAsFactors = FALSE)
+  for (v in names(split_by)) {
+    cells[[v]] <- factor(split_by[[v]]$label, levels = split_by[[v]]$levels)
+  }
+  counts <- as.data.frame(table(cells), responseName = "n", stringsAsFactors = FALSE)
+  counts$bin <- as.integer(as.character(counts$bin))
+  counts <- counts[counts$n > 0, , drop = FALSE]
+
+  # y-range of everything that is plotted
+  y_values <- c(x$predicted, response)
+  if (isTRUE(show_ci) && .obj_has_name(x, "conf.low")) {
+    y_values <- c(y_values, x$conf.low, x$conf.high)
+  }
+  y_range <- range(y_values, na.rm = TRUE)
+  y_span <- diff(y_range)
+  if (!is.finite(y_span) || y_span == 0) {
+    return(skip("The y-range is empty. No histogram is shown."))
+  }
+
+  # bars of groups are drawn side by side inside each bin
+  n_groups <- length(split_by$group$levels)
+  width <- diff(breaks)[1]
+  bar_slot <- if (n_groups > 1) match(as.character(counts$group), split_by$group$levels) - 1 else 0
+  n_slots <- max(n_groups, 1)
+  counts$xmin <- breaks[counts$bin] + bar_slot * width / n_slots
+  counts$xmax <- counts$xmin + width / n_slots
+  counts$ymin <- y_range[1]
+  counts$ymax <- y_range[1] + height * y_span * counts$n / max(counts$n)
+
+  aes_args <- list(
+    xmin = str2lang("xmin"), xmax = str2lang("xmax"),
+    ymin = str2lang("ymin"), ymax = str2lang("ymax")
+  )
+  if (n_groups > 1) {
+    counts$group_col <- factor(counts$group, levels = split_by$group$levels)
+    aes_args$fill <- str2lang("group_col")
+    fill_args <- list()
+  } else {
+    fill_args <- list(fill = "grey50")
+  }
+  mp <- do.call(ggplot2::aes, aes_args)
+  # facet columns must be named like the columns used by the plot's facets
+  keep <- c("xmin", "xmax", "ymin", "ymax", "n", "group_col", intersect(c("facet", "panel"), names(split_by)))
+  if ("group" %in% names(split_by)) {
+    counts$group <- counts$group_col
+    keep <- c(keep, "group")
+  }
+  counts <- counts[, intersect(keep, names(counts)), drop = FALSE]
+
+  p + do.call(
+    ggplot2::geom_rect,
+    c(
+      list(
+        data = counts, mapping = mp, inherit.aes = FALSE, alpha = 0.3,
+        colour = NA, show.legend = FALSE
+      ),
+      fill_args
+    )
+  )
 }
 
 

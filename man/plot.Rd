@@ -15,6 +15,9 @@
   show_data = FALSE,
   show_residuals = FALSE,
   show_residuals_line = FALSE,
+  show_x_distribution = FALSE,
+  x_distribution_bins = 20,
+  x_distribution_height = 0.15,
   data_labels = FALSE,
   limit_range = FALSE,
   collapse_group = FALSE,
@@ -74,6 +77,25 @@ from \strong{effects} for more details on partial residual plots.}
 
 \item{show_residuals_line}{Logical, if \code{TRUE}, a loess-fit line is added to the
 partial residuals plot. Only applies if \code{residuals} is \code{TRUE}.}
+
+\item{show_x_distribution}{Logical, if \code{TRUE}, the distribution of the
+(numeric) predictor on the x-axis is shown as a histogram in a band at the
+bottom of each panel, to show where the model has support in the data
+(Hainmueller et al. 2019). The histogram is computed from the raw data
+of the model. If there is a grouping variable, bars are drawn per group
+(side by side within each bin), and per facet or panel. Bar heights are
+the counts per bin, scaled such that the highest bar fills
+\code{x_distribution_height} of the range of the plotted y-values. For a
+continuous grouping variable (e.g. mean +/- 1 SD), the raw data are not
+split by group. Requires a numeric x-axis variable and raw data, and is
+not available if \code{log_y = TRUE}; otherwise a message is shown and the
+histogram is omitted.}
+
+\item{x_distribution_bins}{Number of bins of the histogram when
+\code{show_x_distribution = TRUE}.}
+
+\item{x_distribution_height}{Height of the highest histogram bar, as
+proportion of the range of the plotted y-values (between 0 and 1).}
 
 \item{data_labels}{Logical, if \code{TRUE} and row names in data are available,
 data points will be labelled by their related row name.}
@@ -251,4 +273,9 @@ ggeffects_palette("okabe-ito")
 # show all color palettes
 show_palettes()
 \dontshow{\}) # examplesIf}
+}
+\references{
+Hainmueller J, Mummolo J, Xu Y. How Much Should We Trust Estimates from
+Multiplicative Interaction Models? Simple Tools to Improve Empirical
+Practice. Political Analysis. 2019;27(2):163-192.
 }
