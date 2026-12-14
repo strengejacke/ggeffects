@@ -43,3 +43,28 @@ test_that("ggpredict, on-the-fly factor-3", {
   dat_categorical <- ggpredict(m, terms = c("cyl", "wt"))
   expect_identical(attributes(dat_categorical)$x.is.factor, "0")
 })
+
+test_that("ggpredict, on-the-fly factor() of a factor, character or logical", {
+  set.seed(123)
+  d <- data.frame(z = rnorm(100), g = factor(sample(letters[1:3], 100, TRUE)))
+  d$chr <- as.character(d$g)
+  d$lgl <- rep(c(TRUE, FALSE), 50)
+  d$y <- rnorm(100) + d$z + as.numeric(d$g)
+  d$g2 <- d$g
+  d$lgl2 <- factor(d$lgl)
+  ref <- ggpredict(lm(y ~ z + g2 + lgl2, data = d), "z")
+  expect_equal(
+    ggpredict(lm(y ~ z + factor(g) + factor(lgl), data = d), "z")$predicted,
+    ref$predicted
+  )
+  expect_equal(
+    ggpredict(lm(y ~ z + as.factor(chr) + as.factor(lgl), data = d), "z")$predicted,
+    ref$predicted
+  )
+  # focal term
+  ref <- ggpredict(lm(y ~ z * g2, data = d), c("z", "g2"))
+  expect_equal(
+    ggpredict(lm(y ~ z * as.factor(g), data = d), c("z", "g"))$predicted,
+    ref$predicted
+  )
+})

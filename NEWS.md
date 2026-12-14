@@ -9,6 +9,10 @@
 
 ## Bug fixes
 
+* Fixed predictions for models that wrap a factor, character or logical variable
+  in `factor()` or `as.factor()` in the formula. These failed with an error
+  such as `factor factor(g) has new level 1`.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

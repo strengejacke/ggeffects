@@ -29,6 +29,16 @@
   # however, numeric in the original data. We need to coerce to factor here,
   # and back to numeric later...
   on_the_fly_factors <- attributes(model_frame)$factors
+  # variables that are already factors, characters or logicals keep their
+  # type, and must not be converted back to numeric
+  if (!is.null(on_the_fly_factors)) {
+    on_the_fly_factors <- on_the_fly_factors[vapply(
+      on_the_fly_factors,
+      function(i) is.numeric(model_frame[[i]]),
+      logical(1)
+    )]
+    if (!length(on_the_fly_factors)) on_the_fly_factors <- NULL
+  }
   model_frame[] <- lapply(model_frame, function(i) {
     if (isTRUE(attributes(i)$factor)) as.factor(i) else i
   })
