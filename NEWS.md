@@ -9,6 +9,13 @@
 
 ## Bug fixes
 
+* Models with a `log(y + c)` or `sqrt(y + c)` response (e.g. `log(y + 0.5)`)
+  alerted that the transformation functions "could not be determined", although
+  predictions were back-transformed correctly. The alert is gone and the usual
+  back-transformation message is shown. With `back_transform = FALSE`, raw data
+  in plots were transformed as `log(y) + c` instead of `log(y + c)` (also for
+  `log(y + 1)` and `sqrt(y + c)`). Responses like `log(0.5 + y)` no longer fail.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

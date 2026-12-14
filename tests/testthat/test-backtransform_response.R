@@ -101,3 +101,51 @@ withr::with_environment(
     )
   })
 )
+
+
+test_that("log(y + c) and sqrt(y + c) responses are back-transformed without alert about unknown functions", {
+  skip_if_not_installed("lme4")
+  set.seed(1)
+  d <- data.frame(x = runif(100, 0, 5), g = factor(rep(1:10, 10)))
+  d$y <- rpois(100, exp(0.3 + 0.3 * d$x)) + 1
+  newdata <- data.frame(x = c(0, 2, 4))
+  models <- list(
+    lm_log = lm(log(y + 0.5) ~ x, data = d),
+    lmer_log = suppressMessages(lme4::lmer(log(y + 0.5) ~ x + (1 | g), data = d)),
+    lm_sqrt = lm(sqrt(y + 0.5) ~ x, data = d)
+  )
+  for (name in names(models)) {
+    m <- models[[name]]
+    expect_message(
+      out <- predict_response(m, "x [0, 2, 4]"),
+      regex = "Back-transforming",
+      info = name
+    )
+    expect_no_match(
+      testthat::capture_messages(predict_response(m, "x [0, 2, 4]")),
+      "could not be determined"
+    )
+    if (inherits(m, "merMod")) {
+      link_scale <- predict(m, newdata, re.form = NA)
+    } else {
+      link_scale <- predict(m, newdata)
+    }
+    expected <- if (startsWith(name, "lm_sqrt")) link_scale^2 - 0.5 else exp(link_scale) - 0.5
+    expect_equal(out$predicted, unname(expected), tolerance = 1e-6, info = name)
+  }
+})
+
+test_that("raw data match the transformed scale for log(y + c) and sqrt(y + c) without back-transformation", {
+  set.seed(1)
+  d <- data.frame(x = runif(100, 0, 5))
+  d$y <- rpois(100, exp(0.3 + 0.3 * d$x)) + 1
+  m1 <- lm(log(y + 0.5) ~ x, data = d)
+  m2 <- lm(sqrt(y + 0.5) ~ x, data = d)
+  m3 <- lm(log(y + 1) ~ x, data = d)
+  r1 <- attr(predict_response(m1, "x [0, 2, 4]", back_transform = FALSE, verbose = FALSE), "rawdata")
+  r2 <- attr(predict_response(m2, "x [0, 2, 4]", back_transform = FALSE, verbose = FALSE), "rawdata")
+  r3 <- attr(predict_response(m3, "x [0, 2, 4]", back_transform = FALSE, verbose = FALSE), "rawdata")
+  expect_equal(sort(r1$response), sort(log(d$y + 0.5)), tolerance = 1e-6)
+  expect_equal(sort(r2$response), sort(sqrt(d$y + 0.5)), tolerance = 1e-6)
+  expect_equal(sort(r3$response), sort(log(d$y + 1)), tolerance = 1e-6)
+})
