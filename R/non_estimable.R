@@ -6,9 +6,6 @@
   if (!inherits(model, "lm") || !anyNA(stats::coef(model))) {
     return(NULL)
   }
-  if (!insight::check_if_installed("estimability", quietly = TRUE)) {
-    return(NULL)
-  }
   model_terms <- stats::delete.response(stats::terms(model))
   model_x <- tryCatch(
     {
@@ -32,7 +29,19 @@
 
 # Applies the `non_estimable` argument of `ggpredict()` to the predictions
 .handle_non_estimable <- function(model, prediction_data, data_grid, non_estimable, verbose = TRUE) {
-  if (non_estimable == "keep" || nrow(prediction_data) != nrow(data_grid)) {
+  if (non_estimable == "keep") {
+    return(prediction_data)
+  }
+  if (!inherits(model, "lm")) {
+    if (verbose) {
+      insight::format_alert(sprintf(
+        "`non_estimable = \"%s\"` is only supported for models of class `lm` and `glm`, and was ignored.",
+        non_estimable
+      ))
+    }
+    return(prediction_data)
+  }
+  if (nrow(prediction_data) != nrow(data_grid)) {
     return(prediction_data)
   }
   rows <- .non_estimable_rows(model, data_grid)

@@ -17,6 +17,7 @@ predict_response(
   vcov_args = NULL,
   weights = NULL,
   bias_correction = FALSE,
+  non_estimable = "keep",
   verbose = TRUE,
   ...
 )
@@ -245,6 +246,10 @@ distribution when \code{type = "fixed"} and \code{bias_correction = TRUE}. Suppl
 \code{sigma} to use the Taylor adjustment with that standard deviation.
 For these models, \code{type = "random"} conditions on the specified group and
 skips bias correction.}
+
+\item{non_estimable}{Character string, how to handle non-estimable predictions
+in rank-deficient models. See \code{\link[=ggpredict]{ggpredict()}}. Applies to \code{margin = "mean_reference"}
+and \code{"mean_mode"} only.}
 
 \item{verbose}{Toggle messages or warnings.}
 

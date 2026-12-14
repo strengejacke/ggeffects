@@ -343,7 +343,10 @@ the interaction of two factors with an empty cell). By default, \code{predict()}
 extrapolates the missing cells from the remaining coefficients
 (\code{non_estimable = "keep"}). Use \code{"na"} to set these predictions and their
 confidence limits to \code{NA}, or \code{"drop"} to remove the rows. Requires the
-\pkg{estimability} package and applies to models of class \code{lm} and \code{glm}.}
+\pkg{estimability} package and applies to models of class \code{lm} and \code{glm}.
+For other model classes, the argument is ignored with a message. In
+\code{predict_response()}, it applies to \code{margin = "mean_reference"} and
+\code{"mean_mode"}. \code{ggemmeans()} already returns \code{NA} for such cells.}
 }
 \value{
 A data frame (with \code{ggeffects} class attribute) with consistent data columns:

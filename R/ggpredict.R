@@ -56,6 +56,9 @@
 #' (`non_estimable = "keep"`). Use `"na"` to set these predictions and their
 #' confidence limits to `NA`, or `"drop"` to remove the rows. Requires the
 #' \pkg{estimability} package and applies to models of class `lm` and `glm`.
+#' For other model classes, the argument is ignored with a message. In
+#' `predict_response()`, it applies to `margin = "mean_reference"` and
+#' `"mean_mode"`. `ggemmeans()` already returns `NA` for such cells.
 #' @param ... Arguments are passed down to `ggpredict()` (further down to `predict()`)
 #' or `ggemmeans()` (and thereby to `emmeans::emmeans()`), If `type = "simulate"`,
 #' `...` may also be used to set the number of simulation, e.g. `nsim = 500`.
@@ -88,6 +91,9 @@ ggpredict <- function(model,
   # check arguments
   type <- .validate_type_argument(model, type)
   non_estimable <- insight::validate_argument(non_estimable, c("keep", "na", "drop"))
+  if (non_estimable != "keep") {
+    insight::check_if_installed("estimability", reason = "to use `non_estimable`.")
+  }
 
   # check formula
   insight::formula_ok(model, verbose = verbose)

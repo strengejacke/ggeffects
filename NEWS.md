@@ -11,7 +11,9 @@
   models with `NA` coefficients (for example an empty cell of two interacting
   factors), `predict()` extrapolates the missing cells. With
   `non_estimable = "na"` these predictions are set to `NA`, with `"drop"` they
-  are removed. The default `"keep"` leaves results unchanged (strengejacke/sjPlot#791).
+  are removed. The default `"keep"` leaves results unchanged. Other model classes
+  and `margin = "empirical"` or `"marginalmeans"` ignore the argument with a
+  message (strengejacke/sjPlot#791).
 
 ## Bug fixes
 
