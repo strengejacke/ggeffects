@@ -9,6 +9,12 @@
 
 ## Bug fixes
 
+* Functions in `terms` (e.g. `terms = "x [back_transform]"`) can now use
+  attributes of the variable, such as `"scaled:center"` and `"scaled:scale"`
+  from `scale()`. Previously, `sort(unique())` dropped these attributes, so the
+  function returned `numeric(0)` and the prediction grid had no rows
+  (strengejacke/sjPlot#851).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

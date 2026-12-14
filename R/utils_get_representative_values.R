@@ -101,7 +101,7 @@
         # transform values by function
         funtrans <- try(match.fun(x), silent = TRUE)
         if (!inherits(funtrans, "try-error") && !is.null(model_frame)) {
-          x <- funtrans(sort(unique(model_frame[[y]])))
+          x <- .apply_fun_to_values(funtrans, model_frame[[y]])
 
           # is x a value from vector?
         } else if (x %in% unique(model_frame[[y]])) {
@@ -132,4 +132,20 @@
   )
 
   stats::setNames(at_levels, at_terms)
+}
+
+
+# apply a user-defined function to the unique values of a model term. `sort()`
+# and `unique()` drop attributes, so we restore non-structural attributes (e.g.
+# "scaled:center" and "scaled:scale" from `scale()`) before calling `fun`.
+.apply_fun_to_values <- function(fun, x) {
+  values <- sort(unique(x))
+  keep <- setdiff(
+    names(attributes(x)),
+    c("names", "dim", "dimnames", "class", "levels", "tsp", "comment")
+  )
+  for (a in keep) {
+    attr(values, a) <- attr(x, a)
+  }
+  fun(values)
 }
