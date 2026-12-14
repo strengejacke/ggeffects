@@ -13,7 +13,9 @@ get_predictions.clm <- function(model,
                                 link_inverse = insight::link_inverse(model),
                                 model_info = NULL,
                                 verbose = TRUE,
+                                response_levels = c("index", "label", "all"),
                                 ...) {
+  response_levels <- match.arg(response_levels)
   # does user want standard errors?
   se <- !is.null(ci_level) && !is.na(ci_level)
 
@@ -41,7 +43,9 @@ get_predictions.clm <- function(model,
   data_grid <- cbind(prdat, data_grid)
 
   # get levels of response
-  lv <- levels(insight::get_response(model, verbose = FALSE))
+  # `clm()` drops unused response levels, so use the levels of the fitted model
+  lv <- model$y.levels
+  if (is.null(lv)) lv <- levels(insight::get_response(model, verbose = FALSE))
 
   # for proportional ordinal logistic regression (see ordinal::clm),
   # we have predicted values for each response category. Hence,
@@ -60,16 +64,22 @@ get_predictions.clm <- function(model,
       columns = list(l, l + length(l), l + 2 * length(l))
     )
   } else {
+    gather_columns <- colnames(prdat)
+    # `.ordinal_response_levels()` matches level positions
+    if (response_levels != "index") {
+      gather_columns <- as.character(seq_along(gather_columns))
+      colnames(data_grid)[seq_along(gather_columns)] <- gather_columns
+    }
     data_grid <- .gather(
       data_grid,
       names_to = "response.level",
       values_to = "predicted",
-      colnames(prdat)
+      gather_columns
     )
     # No CI
     data_grid$conf.low <- NA
     data_grid$conf.high <- NA
   }
 
-  data_grid
+  .ordinal_response_levels(model, data_grid, response_levels)
 }

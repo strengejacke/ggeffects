@@ -2,6 +2,13 @@
 
 ## New features
 
+* `ggpredict()` and `predict_response()` for `clm` and `clmm` models get the
+  argument `response_levels`. `"label"` labels `response.level` with the names of
+  the response levels retained in the fitted model, and `"all"` also returns
+  levels that the model dropped, with a probability of 0. The default (`"index"`)
+  is unchanged (#519). `clm` models no longer warn when a response level is
+  unused.
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting

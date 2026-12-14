@@ -559,6 +559,17 @@ of \code{predict()}, which will be set to its typical value (see
 multinominal outcomes, have an additional column \code{response.level}, which
 indicates with which level of the response variable the predicted values are
 associated.
+
+\code{ordinal::clm()} and \code{ordinal::clmm()} drop unused response levels when they
+fit the model. Predicted probabilities therefore cover the response levels
+retained in the fitted model. For \code{ggpredict()} (the default \code{margin}),
+\code{response.level} contains numeric indices that refer to positions in the
+fitted response factor. The argument \code{response_levels}, which is passed to
+the prediction method, changes this for \code{clm} and \code{clmm} models:
+\code{"index"} (default) keeps the indices, \code{"label"} uses the names of the
+retained levels, and \code{"all"} uses the names of all levels of the response
+and returns a predicted probability of 0 for each dropped level, with \code{NA}
+as standard error and confidence limits (the model cannot estimate them).
 }
 
 \section{Averaged model predictions (package \strong{MuMIn})}{
