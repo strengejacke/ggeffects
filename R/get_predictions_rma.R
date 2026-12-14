@@ -18,16 +18,18 @@ get_predictions.rma <- function(model,
   # registers the `predict()` methods of **metafor**
   loadNamespace("metafor")
   ci <- if (is.null(ci_level) || is.na(ci_level)) NULL else ci_level
+  level <- 95
+  if (!is.null(ci)) level <- 100 * ci
 
   # moderator matrix for the data grid, without the intercept
   newmods <- .rma_model_matrix(model, data_grid)
   prdat <- if (ncol(newmods) == 0L) {
-    as.data.frame(stats::predict(model, level = (if (is.null(ci)) 0.95 else ci) * 100))
+    as.data.frame(stats::predict(model, level = level))
   } else {
     as.data.frame(stats::predict(
       model,
       newmods = newmods,
-      level = (if (is.null(ci)) 0.95 else ci) * 100
+      level = level
     ))
   }
 
@@ -63,12 +65,12 @@ get_predictions.rma <- function(model,
   }
   fit_frame <- stats::model.frame(mods_formula, data = original, na.action = stats::na.pass)
   tt <- stats::delete.response(stats::terms(fit_frame))
-  grid <- as.data.frame(data_grid)
+  grid_data <- as.data.frame(data_grid)
   # factor levels of the fitting data
   xlev <- stats::.getXlevels(tt, fit_frame)
-  for (i in intersect(names(xlev), colnames(grid))) {
-    grid[[i]] <- factor(as.character(grid[[i]]), levels = xlev[[i]])
+  for (i in intersect(names(xlev), colnames(grid_data))) {
+    grid_data[[i]] <- factor(as.character(grid_data[[i]]), levels = xlev[[i]])
   }
-  mm <- stats::model.matrix(tt, stats::model.frame(tt, data = grid, na.action = stats::na.pass, xlev = xlev))
+  mm <- stats::model.matrix(tt, stats::model.frame(tt, data = grid_data, na.action = stats::na.pass, xlev = xlev))
   mm[, colnames(mm) != "(Intercept)", drop = FALSE]
 }
