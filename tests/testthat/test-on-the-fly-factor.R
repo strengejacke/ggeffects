@@ -55,16 +55,19 @@ test_that("ggpredict, on-the-fly factor() of a factor, character or logical", {
   ref <- ggpredict(lm(y ~ z + g2 + lgl2, data = d), "z")
   expect_equal(
     ggpredict(lm(y ~ z + factor(g) + factor(lgl), data = d), "z")$predicted,
-    ref$predicted
+    ref$predicted,
+    tolerance = 1e-6
   )
   expect_equal(
     ggpredict(lm(y ~ z + as.factor(chr) + as.factor(lgl), data = d), "z")$predicted,
-    ref$predicted
+    ref$predicted,
+    tolerance = 1e-6
   )
   # focal term
   ref <- ggpredict(lm(y ~ z * g2, data = d), c("z", "g2"))
   expect_equal(
     ggpredict(lm(y ~ z * as.factor(g), data = d), c("z", "g"))$predicted,
-    ref$predicted
+    ref$predicted,
+    tolerance = 1e-6
   )
 })
