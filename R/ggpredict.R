@@ -49,6 +49,16 @@
 #' weights are available, the function falls back to `"mean"`. **Note** that this
 #' argument is ignored for `predict_response()`, because the `margin` argument
 #' takes care of this.
+#' @param non_estimable Character string, how to handle predictions that are not
+#' estimable. In rank-deficient models, some coefficients are `NA` (for example
+#' the interaction of two factors with an empty cell). By default, `predict()`
+#' extrapolates the missing cells from the remaining coefficients
+#' (`non_estimable = "keep"`). Use `"na"` to set these predictions and their
+#' confidence limits to `NA`, or `"drop"` to remove the rows. Requires the
+#' \pkg{estimability} package and applies to models of class `lm` and `glm`.
+#' For other model classes, the argument is ignored with a message. In
+#' `predict_response()`, it applies to `margin = "mean_reference"` and
+#' `"mean_mode"`. `ggemmeans()` already returns `NA` for such cells.
 #' @param ... Arguments are passed down to `ggpredict()` (further down to `predict()`)
 #' or `ggemmeans()` (and thereby to `emmeans::emmeans()`), If `type = "simulate"`,
 #' `...` may also be used to set the number of simulation, e.g. `nsim = 500`.
@@ -75,10 +85,15 @@ ggpredict <- function(model,
                       vcov = NULL,
                       vcov_args = NULL,
                       bias_correction = FALSE,
+                      non_estimable = "keep",
                       verbose = TRUE,
                       ...) {
   # check arguments
   type <- .validate_type_argument(model, type)
+  non_estimable <- insight::validate_argument(non_estimable, c("keep", "na", "drop"))
+  if (non_estimable != "keep") {
+    insight::check_if_installed("estimability", reason = "to use `non_estimable`.")
+  }
 
   # check formula
   insight::formula_ok(model, verbose = verbose)
@@ -117,6 +132,7 @@ ggpredict <- function(model,
     vcov_args = vcov_args,
     interval = interval,
     bias_correction = bias_correction,
+    non_estimable = non_estimable,
     verbose = verbose
   )
 
@@ -173,6 +189,7 @@ ggpredict_helper <- function(model,
                              vcov_args,
                              interval,
                              bias_correction = FALSE,
+                             non_estimable = "keep",
                              verbose = TRUE,
                              ...) {
   # sanity check, if terms really exist in data
@@ -242,6 +259,10 @@ ggpredict_helper <- function(model,
   if (is.null(prediction_data)) {
     return(NULL)
   }
+
+  # set non-estimable predictions (empty cells in rank-deficient models) to NA,
+  # or drop them
+  prediction_data <- .handle_non_estimable(model, prediction_data, data_grid, non_estimable, verbose)
 
   # remember if grouping variable was numeric, possibly needed for plotting
   attr(prediction_data, "continuous.group") <- attr(data_grid, "continuous.group")

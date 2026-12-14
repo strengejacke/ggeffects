@@ -244,6 +244,9 @@
 #'   Options are `"equal"`, `"proportional"`, `"outer"`, `"cells"`, `"flat"`,
 #'   and `"show.levels"`. See `?emmeans::emmeans` for details.
 #' @param verbose Toggle messages or warnings.
+#' @param non_estimable Character string, how to handle non-estimable predictions
+#' in rank-deficient models. See [`ggpredict()`]. Applies to `margin = "mean_reference"`
+#' and `"mean_mode"` only.
 #' @param ... If `margin` is set to `"mean_reference"` or `"mean_mode"`, arguments
 #' are passed down to `ggpredict()` (further down to `predict()`); for
 #' `margin = "marginalmeans"`, further arguments passed down to `ggemmeans()` and
@@ -650,6 +653,7 @@ predict_response <- function(
   vcov_args = NULL,
   weights = NULL,
   bias_correction = FALSE,
+  non_estimable = "keep",
   verbose = TRUE,
   ...
 ) {
@@ -672,6 +676,17 @@ predict_response <- function(
 
   # save name, so it can later be retrieved from environment
   model_name <- insight::safe_deparse(substitute(model))
+
+  non_estimable <- insight::validate_argument(non_estimable, c("keep", "na", "drop"))
+  if (non_estimable != "keep" && !margin %in% c("mean_reference", "mean_mode") && verbose) {
+    insight::format_alert(sprintf(
+      paste0(
+        "`non_estimable = \"%s\"` is only supported for `margin = \"mean_reference\"` ",
+        "and `\"mean_mode\"`, and was ignored."
+      ),
+      non_estimable
+    ))
+  }
 
   # validate type arguments
   type <- .validate_type_argument(
@@ -703,6 +718,7 @@ predict_response <- function(
       vcov_args = vcov_args,
       interval = interval,
       bias_correction = bias_correction,
+      non_estimable = non_estimable,
       verbose = verbose,
       ...
     ),
@@ -718,6 +734,7 @@ predict_response <- function(
       vcov_args = vcov_args,
       interval = interval,
       bias_correction = bias_correction,
+      non_estimable = non_estimable,
       verbose = verbose,
       ...
     ),

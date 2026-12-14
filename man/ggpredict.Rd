@@ -71,6 +71,7 @@ ggpredict(
   vcov = NULL,
   vcov_args = NULL,
   bias_correction = FALSE,
+  non_estimable = "keep",
   verbose = TRUE,
   ...
 )
@@ -335,6 +336,17 @@ intervals are not available for all models, but only for models that work
 with \code{\link[insight:get_sigma]{insight::get_sigma()}}. For Bayesian models, when \code{interval = "confidence"}, predictions are based on posterior draws of the linear
 predictor \code{\link[rstantools:posterior_epred]{rstantools::posterior_epred()}}. If \code{interval = "prediction"},
 \code{\link[rstantools:posterior_predict]{rstantools::posterior_predict()}} is called.}
+
+\item{non_estimable}{Character string, how to handle predictions that are not
+estimable. In rank-deficient models, some coefficients are \code{NA} (for example
+the interaction of two factors with an empty cell). By default, \code{predict()}
+extrapolates the missing cells from the remaining coefficients
+(\code{non_estimable = "keep"}). Use \code{"na"} to set these predictions and their
+confidence limits to \code{NA}, or \code{"drop"} to remove the rows. Requires the
+\pkg{estimability} package and applies to models of class \code{lm} and \code{glm}.
+For other model classes, the argument is ignored with a message. In
+\code{predict_response()}, it applies to \code{margin = "mean_reference"} and
+\code{"mean_mode"}. \code{ggemmeans()} already returns \code{NA} for such cells.}
 }
 \value{
 A data frame (with \code{ggeffects} class attribute) with consistent data columns:
