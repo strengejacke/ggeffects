@@ -7,6 +7,10 @@
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
   the latent scale via `mode = "latent"` failed.
 
+* `plot()` gets a `discrete_x` argument. For a numeric first focal term with few
+  values, e.g. `terms = "x [-0.5, 0.5]"`, `discrete_x = TRUE` draws points with
+  error bars at discrete positions instead of a line (strengejacke/sjPlot#645).
+
 ## Bug fixes
 
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or

@@ -40,6 +40,7 @@
   n_rows = NULL,
   verbose = TRUE,
   sort = c("none", "ascending", "descending"),
+  discrete_x = FALSE,
   ...
 )
 
@@ -170,6 +171,13 @@ multiiple rows, to avoid that plots are too small.}
 \item{sort}{Order categorical x-axis levels by their median predicted value
 across the groups and facets in the plot. Choose \code{"ascending"} or
 \code{"descending"}. The default, \code{"none"}, keeps the existing level order.}
+
+\item{discrete_x}{Logical, if \code{TRUE} and the first focal term is numeric, its
+values are drawn as discrete categories (points with error bars, equally
+spaced and labelled with the values) instead of a line. This is useful when
+a numeric term has only a few distinct values, e.g. \code{terms = "x [-0.5, 0.5]"}.
+Raw data are mapped to the same positions; observations with other values
+of \code{x} are not shown.}
 
 \item{...}{Further arguments passed down to \verb{ggplot::scale_y*()}, to
 control the appearance of the y-axis.}

@@ -85,6 +85,12 @@
 #' @param connect_lines Logical, if `TRUE` and plot has point-geoms with
 #'   error bars (this is usually the case when the x-axis is discrete), points
 #'   of same groups will be connected with a line.
+#' @param discrete_x Logical, if `TRUE` and the first focal term is numeric, its
+#'   values are drawn as discrete categories (points with error bars, equally
+#'   spaced and labelled with the values) instead of a line. This is useful when
+#'   a numeric term has only a few distinct values, e.g. `terms = "x [-0.5, 0.5]"`.
+#'   Raw data are mapped to the same positions; observations with other values
+#'   of `x` are not shown.
 #' @param one_plot Logical, if `TRUE` and `x` has a `grid` column (i.e. when
 #'   five `terms` were used), a single, integrated plot is produced.
 #' @param base_size Base font size.
@@ -189,6 +195,7 @@ plot.ggeffects <- function(x,
                            n_rows = NULL,
                            verbose = TRUE,
                            sort = c("none", "ascending", "descending"),
+                           discrete_x = FALSE,
                            ...) {
   insight::check_if_installed("ggplot2", reason = "to produce plots of adjusted predictions")
   sort <- match.arg(sort)
@@ -213,6 +220,10 @@ plot.ggeffects <- function(x,
   # is x a factor?
   xif <- attr(x, "x.is.factor", exact = TRUE)
   x_is_factor <- !is.null(xif) && xif == "1"
+
+  # numeric x that should be drawn as discrete values?
+  discrete_x <- isTRUE(discrete_x) && !x_is_factor && is.numeric(x$x)
+  if (discrete_x) x_is_factor <- TRUE
 
   # set default size and shape for geoms
   if (is.null(dot_size)) dot_size <- 2
@@ -300,6 +311,11 @@ plot.ggeffects <- function(x,
     attr(x, "residual_data") <- NULL
   }
 
+
+  # numeric x as discrete values: use the position of the value as x
+  if (discrete_x) {
+    x <- .discretize_x(x)
+  }
 
   # convert x back to numeric
   if (!is.numeric(x$x)) {
@@ -941,6 +957,7 @@ plot.ggalleffects <- function(x,
                               grid,
                               one_plot = TRUE,
                               verbose = TRUE,
+                              discrete_x = FALSE,
                               ...) {
 
   if (!missing(grid)) facets <- grid
@@ -975,7 +992,8 @@ plot.ggalleffects <- function(x,
     line_size = line_size,
     connect_lines = connect_lines,
     one_plot = one_plot,
-    verbose = verbose
+    verbose = verbose,
+    discrete_x = discrete_x
   )
   my_args <- c(my_args, list(...))
 
@@ -1100,6 +1118,26 @@ plot.see_equivalence_test_ggeffects <- function(x,
 #' @keywords internal
 .percents <- function(x) {
   insight::format_value(x = x, as_percent = TRUE, digits = 0)
+}
+
+
+.discretize_x <- function(x) {
+  x_values <- sort(unique(x$x))
+  to_position <- function(data) {
+    if (is.data.frame(data) && .obj_has_name(data, "x")) {
+      data$x <- match(data$x, x_values)
+      data <- data[!is.na(data$x), , drop = FALSE]
+    }
+    data
+  }
+  for (a in c("rawdata", "residual_data", "random_effects_data")) {
+    if (!is.null(attr(x, a, exact = TRUE))) {
+      attr(x, a) <- to_position(attr(x, a, exact = TRUE))
+    }
+  }
+  x$x <- match(x$x, x_values)
+  attr(x, "x.axis.labels") <- format(x_values, trim = TRUE)
+  x
 }
 
 
