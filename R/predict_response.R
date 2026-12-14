@@ -463,15 +463,16 @@
 #'
 #' Predictions are made on the scale of the model's family. A binary (0/1)
 #' outcome fitted with a count family, for example `poisson(link = "log")`,
-#' is modelled as a rate, so predicted values are expected counts and can
-#' exceed 1. They are not probabilities. Alternatives:
+#' is modelled as a rate. For a 0/1 outcome, the expected count equals the
+#' probability P(y = 1), so predicted values estimate probabilities. The log
+#' link does not bound them by 1, and values above 1 indicate misfit or
+#' extrapolation. Alternatives:
 #'
 #' - For probabilities, fit the model with `family = binomial()`. Predictions
 #'   are then bounded by 0 and 1.
 #' - For risk ratios, fit a modified Poisson model, i.e. `poisson(link = "log")`
 #'   with a robust variance estimator. The exponentiated coefficients are risk
-#'   ratios, but the predictions are still expected counts and are not bounded
-#'   by 1. Use a binomial model with a log link (`binomial(link = "log")`) if
+#'   ratios, but the predictions are still not bounded by 1. Use a binomial model with a log link (`binomial(link = "log")`) if
 #'   bounded predictions are required, which may fail to converge.
 #'
 #' @section Averaged model predictions (package **MuMIn**):

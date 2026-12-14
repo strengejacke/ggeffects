@@ -99,7 +99,7 @@ Suggests:
     survival,
     testthat,
     tibble,
-    tinytable (>= 0.1.0),
+    tinytable (>= 0.4.0),
     vdiffr,
     withr,
     VGAM

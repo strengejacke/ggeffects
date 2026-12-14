@@ -1,7 +1,7 @@
 skip_on_cran()
-skip_if_not_installed("tinytable", minimum_version = "0.1.0")
+skip_if_not_installed("tinytable", minimum_version = "0.4.0")
 skip_if_not_installed("gt")
-skip_if_not_installed("marginaleffects")
+skip_if_not_installed("emmeans")
 
 # #561: HTML tables must not load scripts from polyfill.io
 test_that("print_html() output contains no polyfill.io reference", {
@@ -12,6 +12,9 @@ test_that("print_html() output contains no polyfill.io reference", {
   as_html <- function(x) {
     if (inherits(x, "tinytable")) {
       x <- tinytable::save_tt(x, "html")
+    }
+    if (inherits(x, "gt_tbl")) {
+      x <- gt::as_raw_html(x)
     }
     paste(as.character(x), collapse = "\n")
   }

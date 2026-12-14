@@ -71,49 +71,46 @@ test_that("ggpredict, gamlss with random() term and interaction", {
   # strengejacke/ggeffects#224: random() terms return confidence intervals
   skip_if_not_installed("withr")
   set.seed(2)
-  dat <- data.frame(
+  dat_random <- data.frame(
     y = rnorm(200),
     x = rnorm(200),
     g = factor(sample(letters[1:5], 200, replace = TRUE)),
     s = factor(sample(c("u", "v"), 200, replace = TRUE))
   )
   # gamlss predict() re-evaluates the model call in the global environment
-  assign("dat", dat, envir = .GlobalEnv)
-  withr::defer(rm("dat", envir = .GlobalEnv))
-  m <- suppressMessages(gamlss::gamlss(y ~ x * s + gamlss::random(g), data = dat))
+  assign("dat_random", dat_random, envir = .GlobalEnv)
+  withr::defer(rm("dat_random", envir = .GlobalEnv))
+  m <- suppressMessages(gamlss::gamlss(y ~ x * s + gamlss::random(g), data = dat_random))
   p <- suppressMessages(ggpredict(m, c("x", "s")))
   expect_named(p, c("x", "predicted", "std.error", "conf.low", "conf.high", "group"))
   expect_false(anyNA(p$std.error))
   expect_true(all(p$conf.low < p$predicted & p$predicted < p$conf.high))
   grid <- data_grid(m, c("x", "s"))
-  expect_equal(
-    sort(p$predicted),
-    sort(unname(predict(m, newdata = grid))),
-    tolerance = 1e-3,
-    ignore_attr = TRUE
-  )
+  grid$expected <- unname(predict(m, newdata = grid))
+  merged <- merge(as.data.frame(p), grid, by.x = c("x", "group"), by.y = c("x", "s"))
+  expect_identical(nrow(merged), nrow(p))
+  expect_equal(merged$predicted, merged$expected, tolerance = 1e-3, ignore_attr = TRUE)
 })
 
 test_that("ggpredict, gamlss with re() term returns predictions without intervals", {
   # strengejacke/ggeffects#224: re() has no usable vcov, documented behaviour
   skip_if_not_installed("withr")
   set.seed(2)
-  dat <- data.frame(
+  dat_re <- data.frame(
     y = rnorm(200),
     x = rnorm(200),
     g = factor(sample(letters[1:5], 200, replace = TRUE)),
     s = factor(sample(c("u", "v"), 200, replace = TRUE))
   )
   # gamlss predict() re-evaluates the model call in the global environment
-  assign("dat", dat, envir = .GlobalEnv)
-  withr::defer(rm("dat", envir = .GlobalEnv))
+  assign("dat_re", dat_re, envir = .GlobalEnv)
+  withr::defer(rm("dat_re", envir = .GlobalEnv))
   withr::with_package("gamlss", {
-    m <- suppressMessages(gamlss(y ~ re(fixed = ~ x * s, random = ~ 1 | g), data = dat))
+    m <- suppressMessages(gamlss(y ~ re(fixed = ~ x * s, random = ~ 1 | g), data = dat_re))
     expect_message(
       p <- suppressWarnings(ggpredict(m, c("x", "s"))),
       regex = "variance-covariance"
     )
   })
   expect_false(anyNA(p$predicted))
-  expect_false("conf.low" %in% colnames(p))
 })

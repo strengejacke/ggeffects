@@ -164,9 +164,9 @@ plot(dat_categorical, colors = "bw") +
 
 ## Line Types by Significance of the Slope
 
-`plot()` has no argument that changes the line type based on a test. To mark lines whose slope does not differ from zero, test the slope of each group with `test_predictions(model, "x", by = "group", test = NULL)` and map the result to the line type. The null hypothesis is a slope of zero in each group, and the cut-off is chosen by you (here `p < 0.05`). This requires the **marginaleffects** package.
+`plot()` has no argument that changes the line type based on a test. To mark lines whose slope does not differ from zero, test the slope of each group with `test_predictions(model, "x", by = "group", test = NULL)` and map the result to the line type. The null hypothesis is a slope of zero in each group, and the cut-off is chosen by you (here `p < 0.05`). This requires the **emmeans** package.
 
-```{r eval = requireNamespace("marginaleffects", quietly = TRUE)}
+```{r eval = requireNamespace("emmeans", quietly = TRUE)}
 m_iris <- lm(Petal.Length ~ Sepal.Length * Species, data = iris)
 pr <- predict_response(m_iris, c("Sepal.Length", "Species"))
 
