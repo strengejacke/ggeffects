@@ -381,6 +381,14 @@
 #' `terms="age [n=5]"` or `terms="age [n=12]"`. Larger values for `n` return a
 #' larger range of predicted values.
 #'
+#' @section Value Labels of Labelled Focal Terms:
+#' If the second focal term is a labelled numeric variable, the value labels
+#' are used as legend labels. For the third focal term (facets), the value
+#' label is prefixed with the value by default, e.g. `"[1] Male"`. Use
+#' `options(ggeffects_facet_prefix = FALSE)` to show the value label only, e.g.
+#' `"Male"`, like for the second focal term. Use
+#' `options(ggeffects_facet_prefix = NULL)` to remove that setting.
+#'
 #' @section Bayesian Regression Models:
 #'
 #' `predict_response()` also works with **Stan**-models from the **rstanarm** or

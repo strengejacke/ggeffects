@@ -475,6 +475,16 @@ range (i.e. if no specific values would be given), use the \code{n} tag, e.g.
 larger range of predicted values.
 }
 
+\section{Value Labels of Labelled Focal Terms}{
+
+If the second focal term is a labelled numeric variable, the value labels
+are used as legend labels. For the third focal term (facets), the value
+label is prefixed with the value by default, e.g. \code{"[1] Male"}. Use
+\code{options(ggeffects_facet_prefix = FALSE)} to show the value label only, e.g.
+\code{"Male"}, like for the second focal term. Use
+\code{options(ggeffects_facet_prefix = NULL)} to remove that setting.
+}
+
 \section{Bayesian Regression Models}{
 
 
