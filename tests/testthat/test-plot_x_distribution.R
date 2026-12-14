@@ -3,10 +3,11 @@ skip_if_not_installed("ggplot2")
 skip_if_not_installed("datawizard")
 
 # #82: distribution of the x-axis predictor below the predictions
-rect_data <- function(p) {
-  is_rect <- vapply(p$layers, function(l) inherits(l$geom, "GeomRect"), logical(1))
-  list(n = sum(is_rect), data = if (any(is_rect)) ggplot2::ggplot_build(p)$data[[which(is_rect)]])
+layer_data <- function(p, geom = "GeomRect") {
+  is_geom <- vapply(p$layers, function(l) inherits(l$geom, geom), logical(1))
+  list(n = sum(is_geom), data = if (any(is_geom)) ggplot2::ggplot_build(p)$data[[which(is_geom)[1]]])
 }
+rect_data <- function(p) layer_data(p, "GeomRect")
 
 test_that("show_x_distribution adds histogram bars scaled to the y range", {
   set.seed(82)
@@ -16,25 +17,77 @@ test_that("show_x_distribution adds histogram bars scaled to the y range", {
   pr <- predict_response(m, "x [all]")
 
   expect_identical(rect_data(plot(pr))$n, 0L)
-  p <- plot(pr, show_x_distribution = TRUE, x_distribution_bins = 10, x_distribution_height = 0.2)
+  p <- plot(pr, show_x_distribution = TRUE, x_distribution_args = list(bins = 10, height = 0.2))
   r <- rect_data(p)
   expect_identical(r$n, 1L)
   rd <- r$data
   # one bar per non-empty bin, bins tile the range of the raw data
   expect_lte(nrow(rd), 10)
-  expect_equal(min(rd$xmin), min(d$x), tolerance = 1e-8)
-  expect_equal(max(rd$xmax), max(d$x), tolerance = 1e-8)
-  # bars start at the lowest plotted value, the highest bar fills 20% of the y range
+  expect_equal(min(rd$xmin), min(pr$x), tolerance = 1e-8)
+  expect_equal(max(rd$xmax), max(pr$x), tolerance = 1e-8)
+  # the band lies below the plotted range: the highest bar ends at the lowest
+  # plotted value and is 20% of the y range high
   y_range <- range(c(pr$predicted, pr$conf.low, pr$conf.high))
-  expect_equal(unique(rd$ymin), y_range[1], tolerance = 1e-8)
-  expect_equal(max(rd$ymax) - y_range[1], 0.2 * diff(y_range), tolerance = 1e-8)
+  expect_equal(unique(rd$ymin), y_range[1] - 0.2 * diff(y_range), tolerance = 1e-8)
+  expect_equal(max(rd$ymax), y_range[1], tolerance = 1e-8)
   # bar heights are proportional to the counts per bin
-  counts <- as.vector(table(cut(d$x, seq(min(d$x), max(d$x), length.out = 11), include.lowest = TRUE)))
-  counts <- counts[counts > 0]
+  breaks <- seq(min(d$x), max(d$x), length.out = 11)
+  counts <- as.vector(table(findInterval(d$x, breaks, rightmost.closed = TRUE, all.inside = TRUE)))
   heights <- rd$ymax - rd$ymin
   expect_equal(heights / max(heights), counts / max(counts), tolerance = 1e-8)
-  # bars lie inside the y range of the plot
-  expect_lte(max(rd$ymax), max(y_range))
+  # the y-axis is extended downwards
+  expect_lte(
+    ggplot2::ggplot_build(p)$layout$panel_params[[1]]$y.range[1],
+    y_range[1] - 0.2 * diff(y_range)
+  )
+})
+
+test_that("show_x_distribution respects a restricted x-range", {
+  data(efc, package = "ggeffects")
+  m <- lm(neg_c_7 ~ barthtot, data = efc)
+  pr <- predict_response(m, "barthtot [0:50]")
+  p <- plot(pr, show_x_distribution = TRUE, x_distribution_args = list(bins = 10))
+  rd <- rect_data(p)$data
+  expect_equal(min(rd$xmin), 0, tolerance = 1e-8)
+  expect_equal(max(rd$xmax), 50, tolerance = 1e-8)
+  x_range <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x.range
+  expect_lte(x_range[2], 55)
+  expect_gte(x_range[1], -5)
+  raw <- model.frame(m)$barthtot
+  raw <- raw[raw <= 50]
+  counts <- as.vector(table(findInterval(raw, seq(0, 50, length.out = 11), rightmost.closed = TRUE)))
+  heights <- rd$ymax - rd$ymin
+  expect_equal(heights / max(heights), counts / max(counts), tolerance = 1e-8)
+})
+
+test_that("show_x_distribution = 'density' draws a ribbon per group", {
+  data(efc, package = "ggeffects")
+  efc$c172code <- datawizard::to_factor(efc$c172code)
+  m <- lm(neg_c_7 ~ barthtot * c172code, data = efc)
+  pr <- predict_response(m, c("barthtot", "c172code"))
+  p <- plot(pr, show_x_distribution = "density")
+  expect_identical(rect_data(p)$n, 0L)
+  built <- ggplot2::ggplot_build(p)$data
+  is_dens <- vapply(p$layers, function(l) inherits(l$geom, "GeomRibbon") && "cell" %in% names(l$data), logical(1))
+  expect_identical(sum(is_dens), 1L)
+  rb <- built[[which(is_dens)]]
+  expect_length(unique(rb$fill), 3L)
+  y_range <- range(c(pr$predicted, pr$conf.low, pr$conf.high))
+  expect_equal(max(rb$ymax), y_range[1], tolerance = 1e-8)
+  expect_equal(min(rb$ymin), y_range[1] - 0.15 * diff(y_range), tolerance = 1e-8)
+  expect_gte(min(rb$x), min(pr$x))
+  expect_lte(max(rb$x), max(pr$x))
+  p <- plot(predict_response(lm(neg_c_7 ~ barthtot, data = efc), "barthtot"), show_x_distribution = "density")
+  expect_true(any(vapply(p$layers, function(l) "cell" %in% names(l$data), logical(1))))
+})
+
+test_that("show_x_distribution uses grey levels with colors = 'bw'", {
+  data(efc, package = "ggeffects")
+  efc$c172code <- datawizard::to_factor(efc$c172code)
+  m <- lm(neg_c_7 ~ barthtot * c172code, data = efc)
+  pr <- predict_response(m, c("barthtot", "c172code"))
+  rd <- rect_data(plot(pr, show_x_distribution = TRUE, colors = "bw"))$data
+  expect_length(unique(rd$fill), 3L)
 })
 
 test_that("show_x_distribution draws bars per group and facet", {
@@ -44,7 +97,7 @@ test_that("show_x_distribution draws bars per group and facet", {
   m <- lm(neg_c_7 ~ barthtot * c172code + c161sex, data = efc)
 
   pr <- predict_response(m, c("barthtot", "c172code"))
-  rd <- rect_data(plot(pr, show_x_distribution = TRUE, x_distribution_bins = 8))$data
+  rd <- rect_data(plot(pr, show_x_distribution = TRUE, x_distribution_args = list(bins = 8)))$data
   # one fill colour per group, bars of the groups are side by side in a bin
   expect_length(unique(rd$fill), 3L)
   expect_length(unique(round(rd$xmax - rd$xmin, 8)), 1L)
@@ -52,11 +105,16 @@ test_that("show_x_distribution draws bars per group and facet", {
   expect_equal(unique(round(rd$xmax - rd$xmin, 8)), bin_width / 3, tolerance = 1e-6)
   # the highest bar over all groups has the maximal height
   y_range <- range(c(pr$predicted, pr$conf.low, pr$conf.high))
-  expect_equal(max(rd$ymax) - y_range[1], 0.15 * diff(y_range), tolerance = 1e-8)
+  expect_equal(max(rd$ymax - rd$ymin), 0.15 * diff(y_range), tolerance = 1e-8)
+
+  # groups shown as facets: bars have the full bin width
+  rd <- rect_data(plot(pr, facets = TRUE, show_x_distribution = TRUE, x_distribution_args = list(bins = 8)))$data
+  expect_length(unique(rd$PANEL), 3L)
+  expect_equal(unique(round(rd$xmax - rd$xmin, 8)), bin_width, tolerance = 1e-6)
 
   # facets: each panel has its own bars, counts match the raw data per group and sex
   pr <- predict_response(m, c("barthtot", "c172code", "c161sex"))
-  p <- plot(pr, show_x_distribution = TRUE, x_distribution_bins = 8)
+  p <- plot(pr, show_x_distribution = TRUE, x_distribution_args = list(bins = 8))
   rd <- rect_data(p)$data
   expect_length(unique(rd$PANEL), 2L)
   raw <- attr(pr, "rawdata")
@@ -99,6 +157,8 @@ test_that("show_x_distribution informs when no histogram can be drawn", {
 
   # invalid arguments
   pr <- predict_response(m, "barthtot")
-  expect_error(plot(pr, show_x_distribution = TRUE, x_distribution_bins = 0), regex = "x_distribution_bins")
-  expect_error(plot(pr, show_x_distribution = TRUE, x_distribution_height = 2), regex = "x_distribution_height")
+  expect_error(plot(pr, show_x_distribution = TRUE, x_distribution_args = list(bins = 0)), regex = "bins")
+  expect_error(plot(pr, show_x_distribution = TRUE, x_distribution_args = list(height = 2)), regex = "height")
+  expect_error(plot(pr, show_x_distribution = TRUE, x_distribution_args = list(width = 2)), regex = "named list")
+  expect_error(plot(pr, show_x_distribution = "violin"), regex = "histogram")
 })

@@ -16,8 +16,7 @@
   show_residuals = FALSE,
   show_residuals_line = FALSE,
   show_x_distribution = FALSE,
-  x_distribution_bins = 20,
-  x_distribution_height = 0.15,
+  x_distribution_args = list(bins = 20, height = 0.15),
   data_labels = FALSE,
   limit_range = FALSE,
   collapse_group = FALSE,
@@ -78,24 +77,28 @@ from \strong{effects} for more details on partial residual plots.}
 \item{show_residuals_line}{Logical, if \code{TRUE}, a loess-fit line is added to the
 partial residuals plot. Only applies if \code{residuals} is \code{TRUE}.}
 
-\item{show_x_distribution}{Logical, if \code{TRUE}, the distribution of the
-(numeric) predictor on the x-axis is shown as a histogram in a band at the
-bottom of each panel, to show where the model has support in the data
-(Hainmueller et al. 2019). The histogram is computed from the raw data
-of the model. If there is a grouping variable, bars are drawn per group
-(side by side within each bin), and per facet or panel. Bar heights are
-the counts per bin, scaled such that the highest bar fills
-\code{x_distribution_height} of the range of the plotted y-values. For a
-continuous grouping variable (e.g. mean +/- 1 SD), the raw data are not
-split by group. Requires a numeric x-axis variable and raw data, and is
-not available if \code{log_y = TRUE}; otherwise a message is shown and the
-histogram is omitted.}
+\item{show_x_distribution}{Logical or character. If \code{TRUE} or \code{"histogram"},
+the distribution of the (numeric) predictor on the x-axis is shown as a
+histogram in a band below the plotted range of the y-values, to show where
+the model has support in the data (Hainmueller et al. 2019). If \code{"density"},
+a kernel density estimate (see \code{\link[stats:density]{stats::density()}}) is shown instead. The
+y-axis is extended downwards to make room for the band. The distribution
+is computed from the raw data of the model that lie inside the plotted
+x-range. If there is a grouping variable, one histogram or density is drawn
+per group, and per facet or panel. Histogram bars of groups are drawn side
+by side within each bin, or with full bin width if the groups are shown as
+facets. Heights are the counts per bin (or the density multiplied by the
+number of observations), scaled such that the highest bar or peak over all
+groups fills the band. For a continuous grouping variable (e.g. mean +/- 1
+SD), the raw data are not split by group. With \code{colors = "bw"}, groups get
+different grey levels. Requires a numeric x-axis variable and raw data, and
+is not available if \code{log_y = TRUE}; otherwise a message is shown and
+nothing is added.}
 
-\item{x_distribution_bins}{Number of bins of the histogram when
-\code{show_x_distribution = TRUE}.}
-
-\item{x_distribution_height}{Height of the highest histogram bar, as
-proportion of the range of the plotted y-values (between 0 and 1).}
+\item{x_distribution_args}{A named list with options for
+\code{show_x_distribution}. \code{bins} is the number of bins of the histogram
+(default 20). \code{height} is the height of the band, as proportion of the
+range of the plotted y-values (between 0 and 1, default 0.15).}
 
 \item{data_labels}{Logical, if \code{TRUE} and row names in data are available,
 data points will be labelled by their related row name.}
