@@ -166,7 +166,7 @@ plot(mydf)
 
 ## Transforming values with functions
 
-The brackets in the `terms`-argument also accept the name of a valid function, to (back-)transform predicted values. In this example, we define a custom function to get the original values of the focal predictor, multiplied by 2.
+The brackets in the `terms`-argument also accept the name of a valid function. The function transforms the representative values of the focal predictor, and the transformed values are used as values of the model term. In this example, we define a custom function that multiplies the original values of the focal predictor by 2.
 
 ```{r}
 # x-values and predictions based on "hp"-values, multiplied by 2
@@ -175,6 +175,8 @@ predict_response(mpg_model, "hp [hp_double]")
 ```
 
 Using a list, the `terms` argument in the above example would look like this: `terms = list(hp = hp_double(seq(100, 700, 7)))`.
+
+The function does not map predictions to another scale. If a predictor was transformed for fitting the model, for example with `scale(hp)` in the model formula, predictions are already shown on the original scale of the predictor, and `terms = "hp [100, 150, 200]"` refers to original values. If the variable was transformed before fitting (for example a column `hp_scaled`), convert the original values to the model scale first, e.g. `v <- (c(100, 150, 200) - mean(mtcars$hp)) / sd(mtcars$hp)` and `terms = "hp_scaled [v]"`.
 
 ## Using values from a variable (vector)
 
