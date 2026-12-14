@@ -44,6 +44,7 @@ Suggests:
     effects (>= 4.2-2),
     effectsize (>= 1.0.0),
     emmeans (>= 1.8.9),
+    estimability,
     fixest,
     gam,
     gamlss,

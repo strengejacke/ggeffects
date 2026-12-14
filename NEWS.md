@@ -7,6 +7,12 @@
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
   the latent scale via `mode = "latent"` failed.
 
+* `ggpredict()` gets a `non_estimable` argument. In rank-deficient `lm` and `glm`
+  models with `NA` coefficients (for example an empty cell of two interacting
+  factors), `predict()` extrapolates the missing cells. With
+  `non_estimable = "na"` these predictions are set to `NA`, with `"drop"` they
+  are removed. The default `"keep"` leaves results unchanged (strengejacke/sjPlot#791).
+
 ## Bug fixes
 
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
