@@ -15,7 +15,8 @@
   optional = FALSE,
   ...,
   stringsAsFactors = FALSE,
-  terms_to_colnames = FALSE
+  terms_to_colnames = FALSE,
+  se_scale = c("link", "response")
 )
 
 ggaverage(
@@ -104,6 +105,17 @@ scale instead of predicted probabilities for each response level.}
 \item{terms_to_colnames}{Logical. Supply this argument to \code{as.data.frame()}
 after computing predictions. When \code{TRUE}, standardized column names such as
 \code{"x"}, \code{"group"}, and \code{"facet"} use the focal predictor names from \code{terms}.}
+
+\item{se_scale}{Scale of the column \code{std.error} in the data frame returned
+by \code{as.data.frame()}. \code{"link"} (default) returns the standard errors as
+stored, which are on the link scale for non-Gaussian models. \code{"response"}
+transforms them to the response scale with the delta method, i.e. the
+standard error is multiplied by the derivative of the inverse link function
+at the predicted value (for a logit link, \code{se * p * (1 - p)}). Confidence
+intervals are not changed. This applies to predictions of the conditional
+mean (and is skipped with a warning if the stored predictions are not the
+inverse link of themselves, e.g. for back-transformed or marginal
+predictions).}
 
 \item{model}{A model object, or a list of model objects.}
 

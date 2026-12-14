@@ -2,6 +2,11 @@
 
 ## New features
 
+* `as.data.frame()` for `ggeffects` objects gets the argument `se_scale`. With
+  `se_scale = "response"`, the column `std.error` is transformed from the link
+  scale to the response scale using the delta method. The default (`"link"`) is
+  unchanged (#151).
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
