@@ -94,7 +94,7 @@
     # convert to factor
     mydf$facet <- .as_label(
       mydf$facet,
-      prefix = TRUE,
+      prefix = isTRUE(getOption("ggeffects_facet_prefix", TRUE)),
       drop.na = TRUE,
       drop.levels = !is.numeric(mydf$facet)
     )

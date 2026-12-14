@@ -2,6 +2,8 @@
 
 ## New features
 
+* `options(ggeffects_facet_prefix = FALSE)` shows the value labels of a labelled facet term without the value prefix, e.g. "Male" instead of "[1] Male" (strengejacke/sjPlot#686).
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
