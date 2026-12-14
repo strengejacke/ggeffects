@@ -2,10 +2,13 @@
 
 ## New features
 
-* `ggpredict()` supports models of class `Sarlm` (*spatialreg*, `lagsarlm()` and
-  `errorsarlm()`). Predictions are the linear predictor without spatial
-  spillover effects, with Wald confidence intervals. This needs a version of
-  *insight* that supports `model_info()` for `Sarlm` models (#474).
+* `ggpredict()` supports models of class `Sarlm` (*spatialreg*, `lagsarlm()`,
+  `errorsarlm()` and `sacsarlm()`, including Durbin models). Predictions are
+  the expected response when the focal values apply to all spatial units, with
+  delta-method confidence intervals. This is `x'beta / (1 - rho)` for models
+  with a spatial lag of the response, and requires row-standardised spatial
+  weights (#474). This needs a version of *insight* that supports
+  `model_info()` for `Sarlm` models.
 
 * `ggpredict()` is tested for models of class `earth` (#520).
 
