@@ -2,6 +2,13 @@
 
 ## New features
 
+* `ggpredict()` supports models of class `Sarlm` (*spatialreg*, `lagsarlm()` and
+  `errorsarlm()`). Predictions are the linear predictor without spatial
+  spillover effects, with Wald confidence intervals. This needs a version of
+  *insight* that supports `model_info()` for `Sarlm` models (#474).
+
+* `ggpredict()` is tested for models of class `earth` (#520).
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
