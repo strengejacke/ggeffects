@@ -17,6 +17,12 @@
   pre-logged variable `offset(log_x)`. The rescaling uses the offset values
   of the fitted model (`glm()`, `glmer()`, `glmmTMB()`).
 
+* `ggpredict()` for `lme4::lmer()` and `glmer()` models ignored an offset that
+  was passed as `offset` argument (e.g. `glmer(y ~ x + (1 | g), offset = log(expo))`)
+  when predicting for new data, because `predict()` drops it. The offset is now
+  evaluated in the data grid and added on the link scale, so `condition = c(expo = 10)`
+  changes the predictions. Offsets in the formula were not affected.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

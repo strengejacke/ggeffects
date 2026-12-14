@@ -79,28 +79,6 @@
 }
 
 
-# model frames store an offset that is passed as `offset = log(x)` argument
-# on the transformed scale, while `offset(log(x))` in the formula gives `x`.
-# We return `x` in both cases, because raw data are rescaled by the exposure.
-.offset_values_exposure <- function(model, values) {
-  if (is.null(values)) {
-    return(NULL)
-  }
-  off_call <- .safe(insight::get_call(model)$offset)
-  if (!is.call(off_call) || !is.numeric(values)) {
-    return(values)
-  }
-  inverse <- switch(as.character(off_call[[1]]),
-    log = exp,
-    log1p = expm1,
-    log2 = function(i) 2^i,
-    log10 = function(i) 10^i,
-    NULL
-  )
-  if (is.null(inverse)) values else inverse(values)
-}
-
-
 # offset on the scale of the linear predictor, as used to fit the model
 .model_offset <- function(model) {
   if (inherits(model, "glmmTMB")) {
@@ -110,17 +88,6 @@
     return(.safe(lme4::getME(model, "offset")))
   }
   .safe(stats::model.offset(stats::model.frame(model)))
-}
-
-
-# name of the function that transforms the offset variable
-.offset_function_name <- function(model) {
-  off_call <- .safe(insight::get_call(model)$offset)
-  if (is.call(off_call)) {
-    return(as.character(off_call[[1]]))
-  }
-  off_transform <- .get_offset_transformation(model)
-  if (length(off_transform) > 0) off_transform[1] else "identity"
 }
 
 
@@ -162,4 +129,29 @@
   ), use.names = FALSE)
 
   "[all]" %in% tags
+}
+
+
+# offset as written in the call (`offset = `) or in the formula (`offset()`)
+.offset_expression <- function(model) {
+  off_call <- .safe(insight::get_call(model)$offset)
+  if (!is.null(off_call)) {
+    return(off_call)
+  }
+  f <- .safe(insight::find_formula(model, verbose = FALSE)$conditional)
+  tt <- .safe(stats::terms(f))
+  i <- attr(tt, "offset")
+  if (length(i) == 1) attr(tt, "variables")[[i + 1]][[2]] else NULL
+}
+
+
+# offset passed as `offset` argument of lme4::lmer() and glmer(), evaluated in
+# the data grid. `predict()` ignores it for new data.
+.call_offset_values <- function(model, data_grid) {
+  off_call <- .safe(insight::get_call(model)$offset)
+  if (is.null(off_call) || is.null(data_grid)) {
+    return(NULL)
+  }
+  values <- .safe(eval(off_call, data_grid, environment(stats::formula(model))))
+  if (is.numeric(values) && length(values) == nrow(data_grid)) values else NULL
 }
