@@ -2,6 +2,13 @@
 
 ## New features
 
+* `plot()` gets the arguments `show_x_distribution` and `x_distribution_args`.
+  With `show_x_distribution = TRUE` (or `"histogram"`), a histogram of the numeric
+  x-axis predictor is drawn in a band below the plotted y-range, per group when
+  there is a grouping variable. `show_x_distribution = "density"` draws kernel
+  density estimates instead. The band shows where the data support the
+  predictions (#82).
+
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
