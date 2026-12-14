@@ -320,6 +320,12 @@ plot.ggeffects <- function(x,
   # add slopes to group labels
   if (isTRUE(show_slope)) {
     x <- .add_slopes_to_labels(x, x_is_factor, has_groups, has_facets || has_panel || high_five, verbose)
+    slope_labels <- attr(x, "slope_labels", exact = TRUE)
+    # named colors refer to the old group labels
+    if (!is.null(slope_labels) && !is.null(names(colors))) {
+      matched <- match(names(colors), names(slope_labels))
+      names(colors)[!is.na(matched)] <- slope_labels[matched[!is.na(matched)]]
+    }
   }
 
   # special solution for polr
@@ -1570,19 +1576,25 @@ plot.see_equivalence_test_ggeffects <- function(x,
   }
 
   old_labels <- names(slopes)
-  new_labels <- sprintf("%s (b = %s)", old_labels, format(round(slopes, 2), nsmall = 2, trim = TRUE))
+  new_labels <- sprintf("%s (b = %s)", old_labels, insight::format_value(slopes, digits = 2))
+  # same level order in all layers, so that scales are built consistently
+  lv <- if (is.factor(x$group)) levels(x$group) else unique(as.character(x$group))
+  lv <- lv[!is.na(match(lv, old_labels))]
   recode <- function(values) {
-    lv <- if (is.factor(values)) levels(values) else unique(as.character(values))
-    out <- new_labels[match(as.character(values), old_labels)]
-    factor(out, levels = new_labels[match(lv, old_labels)][!is.na(match(lv, old_labels))])
+    factor(new_labels[match(as.character(values), old_labels)], levels = new_labels[match(lv, old_labels)])
   }
   x$group <- recode(x$group)
   # groups are labelled, so they are no longer a continuous variable
   attr(x, "continuous.group") <- FALSE
-  rawdata <- attr(x, "rawdata", exact = TRUE)
-  if (is.data.frame(rawdata) && "group" %in% colnames(rawdata)) {
-    rawdata$group <- recode(rawdata$group)
-    attr(x, "rawdata") <- rawdata
+  # all layers that are matched by group need the new labels
+  for (layer in c("rawdata", "residual_data", "random_effects_data")) {
+    layer_data <- attr(x, layer, exact = TRUE)
+    if (is.data.frame(layer_data) && "group" %in% colnames(layer_data)) {
+      layer_data$group <- recode(layer_data$group)
+      attr(x, layer) <- layer_data
+    }
   }
+  # needed to rename named color vectors
+  attr(x, "slope_labels") <- stats::setNames(new_labels, old_labels)
   x
 }
