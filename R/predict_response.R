@@ -347,11 +347,17 @@
 #' above the mean age. `terms = "age [quart2]"` would calculate predictions at
 #' the value of the lower, median and upper quartile of age.
 #'
-#' Furthermore, it is possible to specify a function name. Values for predictions
-#' will then be transformed, e.g. `terms = "income [exp]"`. This is useful when
-#' model predictors were transformed for fitting the model and should be
-#' back-transformed to the original scale for predictions. It is also possible
-#' to define own functions (see
+#' Furthermore, it is possible to specify a function name. The function
+#' transforms the representative values of the term, e.g.
+#' `terms = "income [exp]"`, and the transformed values are used as values of
+#' the model term. The function does not map predictions to another scale. To
+#' get predictions on the original scale of a predictor that was transformed
+#' for fitting the model, put the transformation into the model formula, e.g.
+#' `scale(x)` or `log(x)`. If the variable was transformed before the model was
+#' fitted (e.g. a column `x_scaled`), convert values of the original scale to
+#' the model scale first and pass them as vector, e.g.
+#' `v <- (c(30, 50, 70) - mean(x)) / sd(x)` and `terms = "x_scaled [v]"`. It is
+#' also possible to define own functions (see
 #' [this vignette](https://strengejacke.github.io/ggeffects/articles/introduction_effectsatvalues.html)).
 #'
 #' Instead of a function, it is also possible to define the name of a variable
