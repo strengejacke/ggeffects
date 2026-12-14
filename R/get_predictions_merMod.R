@@ -47,8 +47,10 @@ get_predictions.merMod <- function(model,
     # link scale: since lme4 1.1-38, `se.fit` is returned on the scale given
     # in `type`, but the confidence intervals below need link-scale SEs
     #
-    # lme4 ignores an offset that is passed as `offset` argument of the model
-    # function when it predicts for new data. We add it on the link scale.
+    # lme4 2.1-0 and earlier (lme4/lme4#447) ignore an offset that is passed
+    # as `offset` argument of the model function when they predict for new
+    # data. We add it on the link scale. `.call_offset_values()` returns NULL
+    # for later lme4 versions.
     call_offset <- .call_offset_values(model, data_grid)
     predict_type <- if (se_fit || !is.null(call_offset)) "link" else "response"
     lme4_predictions <- suppressWarnings(stats::predict(

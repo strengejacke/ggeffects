@@ -164,11 +164,26 @@ test_that("glmer offset argument is evaluated in the data grid only (lme4 2.1-0 
   out <- suppressMessages(ggpredict(m, "x [0, 5, 10]"))
   expect_equal(out$predicted, suppressMessages(ggpredict(mg, "x [0, 5, 10]"))$predicted, tolerance = 1e-2)
   expect_identical(attributes(out)$offset, "expo")
-  # an offset vector that is not a column of the data grid is not added
-  # row-wise (with lme4 2.1-1 and later, predict() fails for such offsets)
+  # a vector outside the data grid is not added row by row (lme4 2.1-1 and
+  # later add such a vector row by row itself)
   skip_if(utils::packageVersion("lme4") >= "2.1.1")
-  d2 <- d
-  m2 <- suppressMessages(lme4::glmer(y ~ x + (1 | g), offset = log(d2$expo), family = poisson, data = d))
+  w <- runif(150, 0.5, 2)
+  m2 <- suppressMessages(
+    lme4::glmer(y ~ x + (1 | g), offset = log(expo) + log(w), family = poisson, data = d)
+  )
   out <- suppressMessages(ggpredict(m2, "x [all]"))
   expect_false(is.unsorted(out$predicted))
+})
+
+
+test_that("glmer offset argument with a constant from the environment", {
+  skip_if_not_installed("lme4")
+  set.seed(1)
+  d <- data.frame(x = runif(150, 0, 10), expo = round(runif(150, 1, 20)), g = factor(rep(1:15, each = 10)))
+  d$y <- rpois(150, d$expo / 2 * exp(-1 + 0.2 * d$x))
+  unit <- 2
+  m <- suppressMessages(lme4::glmer(y ~ x + (1 | g), offset = log(expo / unit), family = poisson, data = d))
+  out <- suppressMessages(ggpredict(m, "x [0, 5, 10]", condition = c(expo = 10)))
+  b <- lme4::fixef(m)
+  expect_equal(out$predicted, unname(exp(b[1] + b[2] * out$x + log(10 / unit))), tolerance = 1e-4)
 })
