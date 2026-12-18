@@ -79,6 +79,18 @@
 }
 
 
+# offset on the scale of the linear predictor, as used to fit the model
+.model_offset <- function(model) {
+  if (inherits(model, "glmmTMB")) {
+    return(.safe(model$obj$env$data$offset))
+  }
+  if (inherits(model, "merMod")) {
+    return(.safe(lme4::getME(model, "offset")))
+  }
+  .safe(stats::model.offset(stats::model.frame(model)))
+}
+
+
 .get_pasted_formula <- function(model) {
   tryCatch(
     {
@@ -117,4 +129,43 @@
   ), use.names = FALSE)
 
   "[all]" %in% tags
+}
+
+
+# offset as written in the call (`offset = `) or in the formula (`offset()`)
+.offset_expression <- function(model) {
+  off_call <- .safe(insight::get_call(model)$offset)
+  if (!is.null(off_call)) {
+    return(off_call)
+  }
+  f <- .safe(insight::find_formula(model, verbose = FALSE)$conditional)
+  tt <- .safe(stats::terms(f))
+  i <- attr(tt, "offset")
+  if (length(i) == 1) attr(tt, "variables")[[i + 1]][[2]] else NULL
+}
+
+
+# offset passed as `offset` argument of lme4::lmer() and glmer(), evaluated in
+# the data grid. `predict()` ignores it for new data with lme4 2.1-0 and
+# earlier (lme4/lme4#447). Only offsets whose variables are columns of the data
+# grid or single values are used, because a vector of the same length as the
+# grid is not aligned with its rows.
+.call_offset_values <- function(model, data_grid) {
+  # lme4 >= 2.1-1 includes the offset argument in predict(newdata =) itself
+  # (lme4/lme4#447, lme4/lme4#1022)
+  if (utils::packageVersion("lme4") >= "2.1.1") {
+    return(NULL)
+  }
+  off_call <- .safe(insight::get_call(model)$offset)
+  if (is.null(off_call) || is.null(data_grid)) {
+    return(NULL)
+  }
+  # variables outside the data grid must be single values, such as constants
+  env <- environment(stats::formula(model))
+  off_vars <- setdiff(all.vars(off_call), colnames(data_grid))
+  if (!all(vapply(off_vars, function(v) length(get0(v, envir = env)) == 1L, logical(1)))) {
+    return(NULL)
+  }
+  values <- .safe(eval(off_call, data_grid, env))
+  if (is.numeric(values) && length(values) == nrow(data_grid)) values else NULL
 }

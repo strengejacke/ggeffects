@@ -9,6 +9,22 @@
 
 ## Bug fixes
 
+* `plot(show_data = TRUE)` divided the raw data by the logarithm of the exposure
+  instead of the exposure when the offset was passed as argument, e.g.
+  `glm(y ~ x, offset = log(expo))`, so that points and line disagreed. Raw data
+  are now rates for models with a log link, whether the offset is written as
+  `offset(log(x))` in the formula, as `offset = log(x)` argument or as
+  pre-logged variable `offset(log_x)`. The rescaling uses the offset values
+  of the fitted model (`glm()`, `glmer()`, `glmmTMB()`).
+
+* `ggpredict()` for `lme4::lmer()` and `glmer()` models ignored an offset that
+  was passed as `offset` argument (e.g. `glmer(y ~ x + (1 | g), offset = log(expo))`)
+  when predicting for new data with lme4 2.1-0 and earlier, because `predict()`
+  drops it (lme4/lme4#447, fixed for lme4 2.1-1 in lme4/lme4#1022). The offset is
+  now evaluated in the data grid and added on the link scale, so
+  `condition = c(expo = 10)` changes the predictions. With lme4 2.1-1 and later,
+  `predict()` applies the offset itself. Offsets in the formula were not affected.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

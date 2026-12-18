@@ -76,7 +76,7 @@
 .offset_term <- function(model, condition = NULL, verbose = TRUE) {
   tryCatch(
     {
-      off <- insight::safe_deparse(model$call$offset)
+      off <- insight::safe_deparse(insight::get_call(model)$offset)
       if (identical(off, "NULL")) {
         return(NULL)
       }
