@@ -202,6 +202,15 @@ test_that("responses with a data-dependent constant give an alert and stay on th
   expect_identical(attr(out1, "title"), "Predicted values of log(y + abs(min(y)) + 0.01)")
   expect_identical(attr(out2, "y.title"), "sqrt(y + abs(min(y)))")
   expect_null(attr(out1, "transformed_response"))
+  # subtraction in the response is kept in the title
+  m5 <- lm(log(y - min(y) + 1) ~ x, data = d)
+  out5 <- suppressMessages(predict_response(m5, "x [0, 2, 4]"))
+  expect_identical(attr(out5, "y.title"), "log(y - min(y) + 1)")
+  expect_match(
+    capture_messages(predict_response(m5, "x [0, 2, 4]")),
+    "log(y - min(y) + 1)",
+    fixed = TRUE
+  )
   # known constants keep the response name
   m4 <- lm(log(y + 5.5) ~ x, data = d)
   out4 <- suppressMessages(predict_response(m4, "x [0, 2, 4]"))

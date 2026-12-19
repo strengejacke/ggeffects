@@ -35,8 +35,7 @@
     # logarithm or square root of a response with a constant that depends on
     # the data, e.g. `log(y + abs(min(y)) + 0.01)`: insight cannot determine
     # the transformation, and predictions stay on the transformed scale
-    # (`find_terms()` splits the response at `+`, so we paste the parts)
-    rv_full <- paste(rv, collapse = " + ")
+    rv_full <- .full_response_string(model, rv)
     if (nzchar(rv_full) && grepl("^(log|log1p|log2|log10|sqrt)\\(", rv_full)) {
       if (verbose) {
         insight::format_alert(
@@ -191,4 +190,17 @@
   .check_delta_sdmTMB(model)
 
   model
+}
+
+
+# `find_terms()` splits the response at `+`, `-` and `*`, so we take the full
+# expression from the formula, and paste the parts only without model
+.full_response_string <- function(model, rv) {
+  if (!is.null(model)) {
+    lhs <- insight::find_formula(model, verbose = FALSE)$conditional
+    if (inherits(lhs, "formula") && length(lhs) == 3L) {
+      return(insight::safe_deparse(lhs[[2L]]))
+    }
+  }
+  paste(rv, collapse = " + ")
 }
