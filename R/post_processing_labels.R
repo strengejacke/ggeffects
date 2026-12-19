@@ -50,6 +50,17 @@
     averaged_predictions = isTRUE(attr(result, "averaged_predictions", exact = TRUE))
   )
 
+  # response with a data-dependent constant: predictions are on the transformed
+  # scale, so the titles show the transformation instead of the response name
+  transformed_response <- attr(result, "transformed_response", exact = TRUE)
+  attr(result, "transformed_response") <- NULL
+  if (!is.null(transformed_response) && identical(all.labels$y.title, insight::find_response(model))) {
+    all.labels$t.title <- paste(
+      sub("\\s+of .*$", "", all.labels$t.title), "of", transformed_response
+    )
+    all.labels$y.title <- transformed_response
+  }
+
   # set attributes with necessary information
   .set_attributes_and_class(
     data = result,

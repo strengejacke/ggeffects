@@ -37,13 +37,17 @@
     # the transformation, and predictions stay on the transformed scale
     # (`find_terms()` splits the response at `+`, so we paste the parts)
     rv_full <- paste(rv, collapse = " + ")
-    if (verbose && nzchar(rv_full) && grepl("^(log|log1p|log2|log10|sqrt)\\(", rv_full)) {
-      insight::format_alert(
-        paste0(
-          "The transformation of the response `", rv_full, "` could not be determined. ",
-          "Predictions are on the transformed scale."
+    if (nzchar(rv_full) && grepl("^(log|log1p|log2|log10|sqrt)\\(", rv_full)) {
+      if (verbose) {
+        insight::format_alert(
+          paste0(
+            "The transformation of the response `", rv_full, "` could not be determined. ",
+            "Predictions are on the transformed scale."
+          )
         )
-      )
+      }
+      # used for the axis title, removed in `.post_processing_labels()`
+      attr(mydf, "transformed_response") <- rv_full
     }
     return(mydf)
   }

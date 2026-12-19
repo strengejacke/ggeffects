@@ -20,7 +20,8 @@
   for other transformations that the model frame does not hold, like
   `log(y / 100)`. A response with a constant that depends on the data, like
   `log(y + abs(min(y)) + 0.01)`, cannot be back-transformed. Predictions stay on
-  the transformed scale, and an alert now says so.
+  the transformed scale, an alert says so, and the axis and plot titles show the
+  transformation instead of the response name.
 
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale

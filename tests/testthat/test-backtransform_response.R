@@ -197,6 +197,15 @@ test_that("responses with a data-dependent constant give an alert and stay on th
   expect_equal(out1$predicted, unname(predict(m1, newdata = nd)), tolerance = 1e-6)
   expect_equal(out2$predicted, unname(predict(m2, newdata = nd)), tolerance = 1e-6)
   expect_silent(predict_response(m1, "x [0, 2, 4]", verbose = FALSE))
+  # axis and plot titles show the transformation, not the response name
+  expect_identical(attr(out1, "y.title"), "log(y + abs(min(y)) + 0.01)")
+  expect_identical(attr(out1, "title"), "Predicted values of log(y + abs(min(y)) + 0.01)")
+  expect_identical(attr(out2, "y.title"), "sqrt(y + abs(min(y)))")
+  expect_null(attr(out1, "transformed_response"))
+  # known constants keep the response name
+  m4 <- lm(log(y + 5.5) ~ x, data = d)
+  out4 <- suppressMessages(predict_response(m4, "x [0, 2, 4]"))
+  expect_identical(attr(out4, "y.title"), "y")
   # known constants do not give this alert
   d$y2 <- d$y + 5
   m3 <- lm(log(y2 + 0.5) ~ x, data = d)
