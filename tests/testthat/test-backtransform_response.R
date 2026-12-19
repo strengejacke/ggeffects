@@ -101,3 +101,125 @@ withr::with_environment(
     )
   })
 )
+
+
+test_that("log(y + c) and sqrt(y + c) responses are back-transformed without alert about unknown functions", {
+  skip_if_not_installed("lme4")
+  set.seed(1)
+  d <- data.frame(x = runif(100, 0, 5), g = factor(rep(1:10, 10)))
+  d$y <- rpois(100, exp(0.3 + 0.3 * d$x)) + 1
+  newdata <- data.frame(x = c(0, 2, 4))
+  models <- list(
+    lm_log = lm(log(y + 0.5) ~ x, data = d),
+    lmer_log = suppressMessages(lme4::lmer(log(y + 0.5) ~ x + (1 | g), data = d)),
+    lm_sqrt = lm(sqrt(y + 0.5) ~ x, data = d)
+  )
+  for (name in names(models)) {
+    m <- models[[name]]
+    expect_message(predict_response(m, "x [0, 2, 4]"), regex = "Back-transforming", info = name)
+    out <- suppressMessages(predict_response(m, "x [0, 2, 4]"))
+    expect_no_match(
+      testthat::capture_messages(predict_response(m, "x [0, 2, 4]")),
+      "could not be determined"
+    )
+    if (inherits(m, "merMod")) {
+      link_scale <- predict(m, newdata, re.form = NA)
+    } else {
+      link_scale <- predict(m, newdata)
+    }
+    expected <- if (startsWith(name, "lm_sqrt")) link_scale^2 - 0.5 else exp(link_scale) - 0.5
+    expect_equal(out$predicted, unname(expected), tolerance = 1e-6, info = name)
+  }
+})
+
+test_that("raw data match the transformed scale for log(y + c) and sqrt(y + c) without back-transformation", {
+  set.seed(1)
+  d <- data.frame(x = runif(100, 0, 5))
+  d$y <- rpois(100, exp(0.3 + 0.3 * d$x)) + 1
+  m1 <- lm(log(y + 0.5) ~ x, data = d)
+  m2 <- lm(sqrt(y + 0.5) ~ x, data = d)
+  m3 <- lm(log(y + 1) ~ x, data = d)
+  r1 <- attr(predict_response(m1, "x [0, 2, 4]", back_transform = FALSE, verbose = FALSE), "rawdata")
+  r2 <- attr(predict_response(m2, "x [0, 2, 4]", back_transform = FALSE, verbose = FALSE), "rawdata")
+  r3 <- attr(predict_response(m3, "x [0, 2, 4]", back_transform = FALSE, verbose = FALSE), "rawdata")
+  expect_equal(sort(r1$response), sort(log(d$y + 0.5)), tolerance = 1e-6)
+  expect_equal(sort(r2$response), sort(sqrt(d$y + 0.5)), tolerance = 1e-6)
+  expect_equal(sort(r3$response), sort(log(d$y + 1)), tolerance = 1e-6)
+})
+
+
+test_that("raw data are found for log(c + y) responses", {
+  set.seed(1)
+  d <- data.frame(x = runif(100, 0, 5))
+  d$y <- rpois(100, exp(0.3 + 0.3 * d$x)) + 1
+  m <- lm(log(0.5 + y) ~ x, data = d)
+  r1 <- attr(predict_response(m, "x [0, 2, 4]", verbose = FALSE), "rawdata")
+  r2 <- attr(predict_response(m, "x [0, 2, 4]", back_transform = FALSE, verbose = FALSE), "rawdata")
+  expect_equal(sort(r1$response), sort(d$y), tolerance = 1e-6)
+  expect_equal(sort(r2$response), sort(log(d$y + 0.5)), tolerance = 1e-6)
+})
+
+
+test_that("no raw data for responses where the model frame lacks the response and no constant is known", {
+  set.seed(1)
+  d <- data.frame(x = runif(100, 0, 5))
+  d$y <- rpois(100, exp(0.3 + 0.3 * d$x)) + 1
+  models <- list(
+    log_div = lm(log(y / 100) ~ x, data = d),
+    exp_div = lm(exp(y / 100) ~ x, data = d),
+    log_mult = lm(log(y * 2) ~ x, data = d),
+    rank = lm(rank(y) ~ x, data = d)
+  )
+  for (name in names(models)) {
+    out <- suppressMessages(predict_response(models[[name]], "x [0, 2, 4]", verbose = FALSE))
+    expect_null(attr(out, "rawdata"), info = name)
+  }
+})
+
+
+test_that("responses with a data-dependent constant give an alert and stay on the transformed scale", {
+  set.seed(1)
+  d <- data.frame(x = runif(100, 0, 5))
+  d$y <- rnorm(100, 1 + 0.3 * d$x)
+  m1 <- lm(log(y + abs(min(y)) + 0.01) ~ x, data = d)
+  m2 <- lm(sqrt(y + abs(min(y))) ~ x, data = d)
+  nd <- data.frame(x = c(0, 2, 4))
+  expect_message(
+    predict_response(m1, "x [0, 2, 4]"),
+    regexp = "could\\s+not\\s+be\\s+determined"
+  )
+  expect_message(
+    predict_response(m2, "x [0, 2, 4]"),
+    regexp = "Predictions are on the transformed scale"
+  )
+  out1 <- suppressMessages(predict_response(m1, "x [0, 2, 4]"))
+  out2 <- suppressMessages(predict_response(m2, "x [0, 2, 4]"))
+  expect_equal(out1$predicted, unname(predict(m1, newdata = nd)), tolerance = 1e-6)
+  expect_equal(out2$predicted, unname(predict(m2, newdata = nd)), tolerance = 1e-6)
+  expect_silent(predict_response(m1, "x [0, 2, 4]", verbose = FALSE))
+  # axis and plot titles show the transformation, not the response name
+  expect_identical(attr(out1, "y.title"), "log(y + abs(min(y)) + 0.01)")
+  expect_identical(attr(out1, "title"), "Predicted values of log(y + abs(min(y)) + 0.01)")
+  expect_identical(attr(out2, "y.title"), "sqrt(y + abs(min(y)))")
+  expect_null(attr(out1, "transformed_response"))
+  # subtraction in the response is kept in the title
+  m5 <- lm(log(y - min(y) + 1) ~ x, data = d)
+  out5 <- suppressMessages(predict_response(m5, "x [0, 2, 4]"))
+  expect_identical(attr(out5, "y.title"), "log(y - min(y) + 1)")
+  expect_match(
+    capture_messages(predict_response(m5, "x [0, 2, 4]")),
+    "log(y - min(y) + 1)",
+    fixed = TRUE
+  )
+  # known constants keep the response name
+  m4 <- lm(log(y + 5.5) ~ x, data = d)
+  out4 <- suppressMessages(predict_response(m4, "x [0, 2, 4]"))
+  expect_identical(attr(out4, "y.title"), "y")
+  # known constants do not give this alert
+  d$y2 <- d$y + 5
+  m3 <- lm(log(y2 + 0.5) ~ x, data = d)
+  expect_no_match(
+    capture_messages(predict_response(m3, "x [0, 2, 4]")),
+    "could\\s+not\\s+be\\s+determined"
+  )
+})

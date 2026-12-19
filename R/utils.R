@@ -108,8 +108,18 @@
     return(NULL)
   }
 
-  if (!all(insight::find_response(model, combine = FALSE) %in% colnames(mf))) {
-    return(NULL)
+  response_names <- insight::find_response(model, combine = FALSE)
+  if (!all(response_names %in% colnames(mf))) {
+    # the model frame can miss the response, e.g. for `log(0.5 + y)`, where
+    # the column is unnamed. We then take the response from the data.
+    env_data <- NULL
+    if (!is.null(.transformation_constant(.safe(insight::find_transformation(model))))) {
+      env_data <- .safe(insight::get_data(model, source = "environment", verbose = FALSE))
+    }
+    if (is.null(env_data) || nrow(env_data) != nrow(mf) || !all(response_names %in% colnames(env_data))) {
+      return(NULL)
+    }
+    mf[response_names] <- env_data[response_names]
   }
 
   # add rownames, for labelling data points in plots

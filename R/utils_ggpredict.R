@@ -32,6 +32,22 @@
 
   # skip if no information available, or no transformation applies
   if (is.null(transformation) || identical(transformation, "identity")) {
+    # logarithm or square root of a response with a constant that depends on
+    # the data, e.g. `log(y + abs(min(y)) + 0.01)`: insight cannot determine
+    # the transformation, and predictions stay on the transformed scale
+    rv_full <- .full_response_string(model, rv)
+    if (nzchar(rv_full) && grepl("^(log|log1p|log2|log10|sqrt)\\(", rv_full)) {
+      if (verbose) {
+        insight::format_alert(
+          paste0(
+            "The transformation of the response `", rv_full, "` could not be determined. ",
+            "Predictions are on the transformed scale."
+          )
+        )
+      }
+      # used for the axis title, removed in `.post_processing_labels()`
+      attr(mydf, "transformed_response") <- rv_full
+    }
     return(mydf)
   }
 
@@ -46,35 +62,35 @@
     return(mydf)
   }
 
+  # log(y + c) and sqrt(y + c) are back-transformed below, and do not need the
+  # transformation functions from insight
+  plus_minus <- .transformation_constant(transformation)
+
   # for pool_predictions(), we have no model object, but rather the response-string
   if (is.null(model)) {
     # get inverse transformation function response-string
-    trans_fun <- insight::get_transformation(rv, verbose = verbose)$inverse
+    trans_fun <- insight::get_transformation(rv, verbose = verbose && is.null(plus_minus))$inverse
   } else {
     # get inverse transformation function from model
-    trans_fun <- insight::get_transformation(model, verbose = verbose)$inverse
+    trans_fun <- insight::get_transformation(model, verbose = verbose && is.null(plus_minus))$inverse
   }
 
   # Tell user about transformation
-  if (verbose && !is.null(trans_fun)) {
+  if (verbose && (!is.null(trans_fun) || !is.null(plus_minus))) {
     insight::format_alert(
       paste0("Model has ", transformation, "-transformed response. Back-transforming predictions to original response scale. Standard errors are still on the transformed scale.") # nolint
     )
   }
 
-  if (startsWith(transformation, "sqrt")) {
+  if (!is.null(plus_minus) && startsWith(transformation, "sqrt(")) {
     # handle sqrt-transformed response separately - might be "sqrt(x + 1)"
-    plus_minus <- eval(parse(text = gsub("sqrt\\(([^,\\+)]*)(.*)\\)", "\\2", rv)))
-    if (is.null(plus_minus)) plus_minus <- 0
     mydf$predicted <- mydf$predicted^2 - plus_minus
     if (all(c("conf.low", "conf.high") %in% colnames(mydf))) {
       mydf$conf.low <- mydf$conf.low^2 - plus_minus
       mydf$conf.high <- mydf$conf.high^2 - plus_minus
     }
-  } else if (startsWith(transformation, "log(") && transformation != "log-log") {
+  } else if (!is.null(plus_minus) && startsWith(transformation, "log(")) {
     # handle log-transformed response separately - might be "log(x + 1)"
-    plus_minus <- eval(parse(text = gsub("log\\(([^,\\+)]*)(.*)\\)", "\\2", rv)))
-    if (is.null(plus_minus)) plus_minus <- 0
     mydf$predicted <- exp(mydf$predicted) - plus_minus
     if (all(c("conf.low", "conf.high") %in% colnames(mydf))) {
       mydf$conf.low <- exp(mydf$conf.low) - plus_minus
@@ -89,6 +105,16 @@
   }
 
   mydf
+}
+
+
+# constant c of a `log(y + c)` or `sqrt(y + c)` transformation, as returned by
+# insight::find_transformation(), else NULL
+.transformation_constant <- function(transformation) {
+  if (is.null(transformation) || !grepl("^(log|sqrt)\\(x\\+.+\\)$", transformation)) {
+    return(NULL)
+  }
+  .safe(as.numeric(gsub("^(log|sqrt)\\(x\\+(.+)\\)$", "\\2", transformation)))
 }
 
 
@@ -132,20 +158,16 @@
     trans_fun <- insight::get_transformation(model, verbose = FALSE)$transformation
   }
 
-  if (!is.null(transformation) && !identical(transformation, "identity") && !is.null(trans_fun)) {
-    if (startsWith(transformation, "sqrt")) {
-      # handle sqrt-transformed response separately - might be "sqrt(x + 1)"
-      plus_minus <- eval(parse(text = gsub("sqrt\\(([^,\\+)]*)(.*)\\)", "\\2", rv)))
-      if (is.null(plus_minus)) plus_minus <- 0
-      mydf$response <- sqrt(mydf$response) + plus_minus
-    } else if (startsWith(transformation, "log(") && transformation != "log-log") {
-      # handle log-transformed response separately - might be "log(x + 1)"
-      plus_minus <- eval(parse(text = gsub("log\\(([^,\\+)]*)(.*)\\)", "\\2", rv)))
-      if (is.null(plus_minus)) plus_minus <- 0
-      mydf$response <- log(mydf$response) + plus_minus
-    } else if (!is.null(trans_fun)) {
-      mydf$response <- trans_fun(mydf$response)
+  plus_minus <- .transformation_constant(transformation)
+  if (!is.null(plus_minus)) {
+    # log(y + c) and sqrt(y + c): transform raw data including the constant
+    if (startsWith(transformation, "sqrt(")) {
+      mydf$response <- sqrt(mydf$response + plus_minus)
+    } else {
+      mydf$response <- log(mydf$response + plus_minus)
     }
+  } else if (!is.null(transformation) && !identical(transformation, "identity") && !is.null(trans_fun)) {
+    mydf$response <- trans_fun(mydf$response)
   }
 
   mydf
@@ -168,4 +190,17 @@
   .check_delta_sdmTMB(model)
 
   model
+}
+
+
+# `find_terms()` splits the response at `+`, `-` and `*`, so we take the full
+# expression from the formula, and paste the parts only without model
+.full_response_string <- function(model, rv) {
+  if (!is.null(model)) {
+    lhs <- insight::find_formula(model, verbose = FALSE)$conditional
+    if (inherits(lhs, "formula") && length(lhs) == 3L) {
+      return(insight::safe_deparse(lhs[[2L]]))
+    }
+  }
+  paste(rv, collapse = " + ")
 }
