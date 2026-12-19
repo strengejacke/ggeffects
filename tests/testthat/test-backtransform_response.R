@@ -175,3 +175,33 @@ test_that("no raw data for responses where the model frame lacks the response an
     expect_null(attr(out, "rawdata"), info = name)
   }
 })
+
+
+test_that("responses with a data-dependent constant give an alert and stay on the transformed scale", {
+  set.seed(1)
+  d <- data.frame(x = runif(100, 0, 5))
+  d$y <- rnorm(100, 1 + 0.3 * d$x)
+  m1 <- lm(log(y + abs(min(y)) + 0.01) ~ x, data = d)
+  m2 <- lm(sqrt(y + abs(min(y))) ~ x, data = d)
+  nd <- data.frame(x = c(0, 2, 4))
+  expect_message(
+    predict_response(m1, "x [0, 2, 4]"),
+    regexp = "could\\s+not\\s+be\\s+determined"
+  )
+  expect_message(
+    predict_response(m2, "x [0, 2, 4]"),
+    regexp = "Predictions are on the transformed scale"
+  )
+  out1 <- suppressMessages(predict_response(m1, "x [0, 2, 4]"))
+  out2 <- suppressMessages(predict_response(m2, "x [0, 2, 4]"))
+  expect_equal(out1$predicted, unname(predict(m1, newdata = nd)), tolerance = 1e-6)
+  expect_equal(out2$predicted, unname(predict(m2, newdata = nd)), tolerance = 1e-6)
+  expect_silent(predict_response(m1, "x [0, 2, 4]", verbose = FALSE))
+  # known constants do not give this alert
+  d$y2 <- d$y + 5
+  m3 <- lm(log(y2 + 0.5) ~ x, data = d)
+  expect_no_match(
+    capture_messages(predict_response(m3, "x [0, 2, 4]")),
+    "could\\s+not\\s+be\\s+determined"
+  )
+})

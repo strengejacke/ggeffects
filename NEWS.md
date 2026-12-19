@@ -18,7 +18,9 @@
   are now `log(y + c)` and `sqrt(y + c)`. Responses like `log(0.5 + y)` no
   longer fail, and their raw data are found. Raw data are still not returned
   for other transformations that the model frame does not hold, like
-  `log(y / 100)`.
+  `log(y / 100)`. A response with a constant that depends on the data, like
+  `log(y + abs(min(y)) + 0.01)`, cannot be back-transformed. Predictions stay on
+  the transformed scale, and an alert now says so.
 
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale

@@ -32,6 +32,19 @@
 
   # skip if no information available, or no transformation applies
   if (is.null(transformation) || identical(transformation, "identity")) {
+    # logarithm or square root of a response with a constant that depends on
+    # the data, e.g. `log(y + abs(min(y)) + 0.01)`: insight cannot determine
+    # the transformation, and predictions stay on the transformed scale
+    # (`find_terms()` splits the response at `+`, so we paste the parts)
+    rv_full <- paste(rv, collapse = " + ")
+    if (verbose && nzchar(rv_full) && grepl("^(log|log1p|log2|log10|sqrt)\\(", rv_full)) {
+      insight::format_alert(
+        paste0(
+          "The transformation of the response `", rv_full, "` could not be determined. ",
+          "Predictions are on the transformed scale."
+        )
+      )
+    }
     return(mydf)
   }
 
