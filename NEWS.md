@@ -9,6 +9,15 @@
 
 ## Bug fixes
 
+* `ggpredict(type = "random")` for `lme`, `nlme` and `glmmPQL` models with the
+  grouping factor among the focal terms (or in `condition`) now returns
+  group-specific predictions, like for `lmer` models. Before, predictions were
+  identical across groups. Values of a numeric grouping variable that are not
+  groups of the model get population-level predictions, as for `lmer`.
+  Predictions with other focal terms, `type = "fixed"`, and models with nested
+  grouping factors are unchanged. Standard errors are unchanged, so the
+  intervals move with the predictions (#295).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
