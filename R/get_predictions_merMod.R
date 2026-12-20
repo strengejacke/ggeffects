@@ -47,6 +47,13 @@ get_predictions.merMod <- function(model,
     # link scale: since lme4 1.1-38, `se.fit` is returned on the scale given
     # in `type`, but the confidence intervals below need link-scale SEs
     predict_type <- if (se_fit) "link" else "response"
+    # for fixed effects only, we compute the link-scale SEs from vcov(model)
+    # (p x p). `predict(se.fit = TRUE)` builds the dense (q + p)^2 matrix of
+    # all random effects and parameters, which needs gigabytes for models with
+    # thousands of groups (#636)
+    fixed_se <- .fixed_effects_se(model, data_grid, se_fit && se)
+    # let lme4 return SEs only if requested and not computed above
+    se_fit <- se_fit && se && is.null(fixed_se)
     lme4_predictions <- suppressWarnings(stats::predict(
       model,
       newdata = data_grid,
@@ -62,9 +69,9 @@ get_predictions.merMod <- function(model,
       data_grid$predicted <- as.vector(lme4_predictions$fit)
       standard_errors <- as.vector(lme4_predictions$se.fit)
     } else {
-      # else, set standard_errors to NULL - we need to compute them from vcov
+      # else, use SEs computed from vcov(model), or NULL to compute them below
       data_grid$predicted <- as.vector(lme4_predictions)
-      standard_errors <- NULL
+      standard_errors <- fixed_se
     }
     # back-transform link-scale predictions to the response scale
     if (predict_type == "link") {
@@ -130,6 +137,51 @@ get_predictions.merMod <- function(model,
   }
 
   data_grid
+}
+
+# Link-scale standard errors of fixed-effects predictions, computed as
+# sqrt(diag(X V X')) with V = vcov(model, use.hessian = FALSE). The model
+# matrix is built like in lme4's `predict.merMod()` for `newdata`, so SEs equal
+# `se.fit = TRUE` (with `re.form = NA`) without forming the dense (q + p)^2
+# covariance matrix of random effects and fixed effects. Returns `NULL` if SEs
+# cannot be computed this way or `compute = FALSE`, so the caller can fall back
+# to `predict(se.fit = TRUE)`.
+.fixed_effects_se <- function(model, data_grid, compute = TRUE) {
+  if (!compute || !inherits(model, "merMod") || inherits(model, "nlmerMod")) {
+    return(NULL)
+  }
+  tryCatch(
+    {
+      beta_names <- names(lme4::fixef(model))
+      model_terms <- stats::delete.response(stats::terms(model, fixed.only = TRUE))
+      model_frame <- stats::model.frame(model)
+      xlev <- lapply(model_frame[vapply(model_frame, is.factor, logical(1))], levels)
+      new_frame <- suppressWarnings(stats::model.frame(
+        model_terms,
+        data_grid,
+        na.action = stats::na.pass,
+        xlev = xlev
+      ))
+      X <- stats::model.matrix(
+        model_terms,
+        new_frame,
+        contrasts.arg = attr(lme4::getME(model, "X"), "contrasts")
+      )
+      # rank-deficient fits: lme4 drops columns, so do we
+      if (!all(beta_names %in% colnames(X))) {
+        return(NULL)
+      }
+      X <- X[, beta_names, drop = FALSE]
+      # lme4 uses the covariance matrix from the final PIRLS step (no Hessian)
+      V <- as.matrix(suppressWarnings(stats::vcov(model, use.hessian = FALSE)))
+      if (!all(beta_names %in% rownames(V)) || nrow(X) != nrow(data_grid)) {
+        return(NULL)
+      }
+      V <- V[beta_names, beta_names, drop = FALSE]
+      sqrt(as.vector(rowSums((X %*% V) * X)))
+    },
+    error = function(e) NULL
+  )
 }
 
 #' @export
