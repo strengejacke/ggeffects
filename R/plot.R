@@ -8,6 +8,26 @@
 #'   from this package.
 #' @param show_ci Logical, if `TRUE`, confidence bands (for continuous variables
 #'   at x-axis) resp. error bars (for factors at x-axis) are plotted.
+#' @param dash_nonsignificant Logical, if `TRUE`, the line of a group is drawn
+#'   dashed when the simple slope of the first focal term (which must be
+#'   continuous) is not significantly different from zero in that group
+#'   (`p >= 0.05`). Slopes are computed with [`test_predictions()`], by the
+#'   second focal term, at the `condition` values of the predictions. For
+#'   models with a non-identity link function or a transformed response, the
+#'   slope is on the response scale at the mean of the first focal term.
+#'   Non-focal factors are held at the levels of the drawn lines (averaged for
+#'   `margin = "marginalmeans"` or `"empirical"`), and the model's default
+#'   variance-covariance matrix is used (`vcov` arguments of
+#'   [`predict_response()`] are not applied). Slopes that cannot be estimated
+#'   (`NA` p-value) are drawn dashed. The model object must be retrievable, the
+#'   optional second focal term must be a factor in the model data, and the
+#'   first focal term must not be a polynomial, spline or trigonometric term,
+#'   because one slope does not describe a curve. A third focal term is not
+#'   supported. If the slopes cannot be computed, a message is shown and the
+#'   plot is created as usual. The argument is ignored with
+#'   `colors = "bw"`, because black-and-white plots use line types to
+#'   distinguish groups. Defaults to `FALSE`, which keeps the line types
+#'   unchanged.
 #' @param ci_style Character vector, indicating the style of the confidence
 #'   bands. May be either `"ribbon"`, `"errorbar"`, `"dash"` or `"dot"`, to plot
 #'   a ribbon, error bars, or dashed or dotted lines as confidence bands.
@@ -157,6 +177,7 @@ plot.ggeffects <- function(x,
                            # uncertainty
                            show_ci = TRUE,
                            ci_style = c("ribbon", "errorbar", "dash", "dot"),
+                           dash_nonsignificant = FALSE,
                            # data points
                            show_data = FALSE,
                            show_residuals = FALSE,
@@ -257,6 +278,15 @@ plot.ggeffects <- function(x,
   # if we add data points, limit to range
   if (isTRUE(limit_range)) {
     x <- .limit_x_range(x, has_groups, has_facets)
+  }
+
+  # dashed lines for non-significant slopes?
+  slope_linetype <- NULL
+  if (isTRUE(dash_nonsignificant)) {
+    slope_linetype <- .slope_linetypes(
+      x, .get_model_object(x), x_is_factor, verbose,
+      is_black_white = !is.null(colors) && colors[1] == "bw"
+    )
   }
 
   # partial residuals?
@@ -384,6 +414,7 @@ plot.ggeffects <- function(x,
     dot_size = dot_size,
     dot_shape = dot_shape,
     line_size = line_size,
+    slope_linetype = slope_linetype,
     connect_lines = connect_lines,
     case = case,
     jitter = jitter,
@@ -461,7 +492,8 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
                        show_data, label.data, residuals, residuals.line, show_title,
                        show_x_title, show_y_title, show_legend, log_y, y.breaks,
                        y.limits, use_theme, n_rows = NULL, latent_thresholds,
-                       verbose = TRUE, sort_x = "none", ...) {
+                       verbose = TRUE, sort_x = "none", slope_linetype = NULL,
+                       ...) {
   # for plotting, we need to convert groups/facets into factors
   if (.obj_has_name(x, "group") && is.character(x$group)) {
     x$group <- factor(x$group, levels = unique(x$group))
@@ -609,6 +641,17 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
       params = list(linewidth = line_size),
       position = "identity"
     )
+    # dashed lines for non-significant slopes
+    if (!is.null(slope_linetype)) {
+      if (has_groups) {
+        plot_geom$mapping <- do.call(
+          ggplot2::aes,
+          list(group = str2lang("group"), linetype = str2lang("group"))
+        )
+      } else {
+        plot_geom$params$linetype <- unname(slope_linetype[1])
+      }
+    }
     # when user provides a single color, we do not use the color-aes.
     # Thus, we need to specify the color directly as argument
     if (single_color) {
@@ -849,6 +892,13 @@ plot_panel <- function(x, colors, has_groups, facets_grp, facets, facet_polr,
       linetype = get_legend_title(x, case),
       shape = get_legend_title(x, case)
     )
+
+
+  # line types by significance of slopes ----
+
+  if (!is.null(slope_linetype) && has_groups) {
+    p <- p + ggplot2::scale_linetype_manual(values = slope_linetype)
+  }
 
 
   # no legend for fill-aes ----
@@ -1520,4 +1570,94 @@ plot.see_equivalence_test_ggeffects <- function(x,
 
 .deprecated_warning <- function(old, new) {
   insight::format_warning(paste0("Argument `", old, "` is deprecated and will be removed in the future. Please use `", new, "` instead.")) # nolint
+}
+
+
+# returns a named vector of line types ("solid" for significant, "dashed" for
+# non-significant simple slopes), named by the levels of the group variable.
+# Returns `NULL` (after a message) if slopes cannot be computed.
+.slope_linetypes <- function(x, model, x_is_factor, verbose = TRUE, is_black_white = FALSE) {
+  alert <- function(msg) {
+    if (verbose) {
+      insight::format_alert(paste0("`dash_nonsignificant = TRUE` is ignored. ", msg))
+    }
+    NULL
+  }
+  if (is_black_white) {
+    return(alert("Black-and-white plots use line types to distinguish groups."))
+  }
+  if (x_is_factor) {
+    return(alert("The first focal term must be continuous."))
+  }
+  if (is.null(model)) {
+    return(alert("Could not find the model object to compute simple slopes."))
+  }
+  focal_terms <- insight::clean_names(attr(x, "terms", exact = TRUE))
+  if (.has_nonlinear_term(model, focal_terms[1])) {
+    return(alert("The first focal term must not be a polynomial, spline or trigonometric term."))
+  }
+  if (length(focal_terms) > 2) {
+    return(alert("Only one grouping term is supported."))
+  }
+  has_group <- length(focal_terms) == 2
+  if (has_group) {
+    grp <- insight::get_data(model, verbose = FALSE)[[focal_terms[2]]]
+    if (!is.factor(grp)) {
+      return(alert("The grouping term must be a factor in the data used to fit the model."))
+    }
+  }
+  slopes <- .safe(suppressMessages(suppressWarnings(
+    test_predictions(
+      model,
+      focal_terms[1],
+      by = if (has_group) focal_terms[2],
+      condition = .slope_condition(x, model),
+      verbose = FALSE
+    )
+  )))
+  if (is.null(slopes) || !"p.value" %in% colnames(slopes)) {
+    return(alert("Simple slopes could not be computed."))
+  }
+  lt <- ifelse(!is.na(slopes$p.value) & slopes$p.value < 0.05, "solid", "dashed")
+  if (has_group) {
+    names(lt) <- as.character(slopes[[focal_terms[2]]])
+    groups <- unique(as.character(x$group))
+    if (!all(groups %in% names(lt))) {
+      return(alert("Simple slopes could not be matched to the groups."))
+    }
+    lt <- lt[groups]
+  }
+  lt
+}
+
+
+# covariate values of the drawn lines: ggpredict() holds non-focal factors at
+# their reference level (or mode), while emtrends() averages over them
+.slope_condition <- function(x, model) {
+  condition <- attr(x, "condition", exact = TRUE)
+  if (!isTRUE(attr(x, "margin", exact = TRUE) %in% c("mean_reference", "mean_mode"))) {
+    return(condition)
+  }
+  cv <- attr(x, "constant.values", exact = TRUE)
+  cv <- cv[vapply(cv, function(i) is.factor(i) || is.character(i), logical(1))]
+  cv <- cv[setdiff(names(cv), c(names(condition), insight::find_random(model, flatten = TRUE)))]
+  if (!length(cv)) {
+    return(condition)
+  }
+  c(condition, vapply(cv, as.character, character(1)))
+}
+
+
+# one slope does not describe a nonlinear curve
+.has_nonlinear_term <- function(model, term) {
+  x_terms <- .safe(insight::find_terms(model, flatten = TRUE))
+  x_terms <- x_terms[vapply(
+    x_terms,
+    function(i) term %in% .safe(all.vars(str2lang(i)), character()),
+    logical(1)
+  )]
+  x_terms <- paste(x_terms, collapse = "+")
+  .has_splines(NULL, form = x_terms) ||
+    .has_poly(NULL, form = x_terms) ||
+    .has_trigonometry(NULL, form = x_terms)
 }

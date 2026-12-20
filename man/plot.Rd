@@ -12,6 +12,7 @@
   x,
   show_ci = TRUE,
   ci_style = c("ribbon", "errorbar", "dash", "dot"),
+  dash_nonsignificant = FALSE,
   show_data = FALSE,
   show_residuals = FALSE,
   show_residuals_line = FALSE,
@@ -59,6 +60,27 @@ at x-axis) resp. error bars (for factors at x-axis) are plotted.}
 \item{ci_style}{Character vector, indicating the style of the confidence
 bands. May be either \code{"ribbon"}, \code{"errorbar"}, \code{"dash"} or \code{"dot"}, to plot
 a ribbon, error bars, or dashed or dotted lines as confidence bands.}
+
+\item{dash_nonsignificant}{Logical, if \code{TRUE}, the line of a group is drawn
+dashed when the simple slope of the first focal term (which must be
+continuous) is not significantly different from zero in that group
+(\code{p >= 0.05}). Slopes are computed with \code{\link[=test_predictions]{test_predictions()}}, by the
+second focal term, at the \code{condition} values of the predictions. For
+models with a non-identity link function or a transformed response, the
+slope is on the response scale at the mean of the first focal term.
+Non-focal factors are held at the levels of the drawn lines (averaged for
+\code{margin = "marginalmeans"} or \code{"empirical"}), and the model's default
+variance-covariance matrix is used (\code{vcov} arguments of
+\code{\link[=predict_response]{predict_response()}} are not applied). Slopes that cannot be estimated
+(\code{NA} p-value) are drawn dashed. The model object must be retrievable, the
+optional second focal term must be a factor in the model data, and the
+first focal term must not be a polynomial, spline or trigonometric term,
+because one slope does not describe a curve. A third focal term is not
+supported. If the slopes cannot be computed, a message is shown and the
+plot is created as usual. The argument is ignored with
+\code{colors = "bw"}, because black-and-white plots use line types to
+distinguish groups. Defaults to \code{FALSE}, which keeps the line types
+unchanged.}
 
 \item{show_data}{Logical, if \code{TRUE}, a layer with raw data from response
 by predictor on the x-axis, plotted as point-geoms, is added to the plot.
