@@ -62,6 +62,7 @@ Suggests:
     jsonlite,
     knitr,
     lme4 (>= 1.1-35),
+    lmerTest,
     logistf,
     logitr,
     marginaleffects (>= 0.25.0),
