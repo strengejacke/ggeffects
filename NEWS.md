@@ -9,6 +9,14 @@
 
 ## Bug fixes
 
+* `ggpredict()` and `predict_response()` for *merMod* models (`lmer()`,
+  `glmer()`) with `type = "fixed"` no longer call `predict(se.fit = TRUE)`, which
+  builds a dense matrix over all random effects and fixed effects (lme4 >=
+  1.1-35). For an *lmer* model with 8000 groups and a random intercept and
+  slope, this needed about 4.7 GB with lme4 2.0-6. Standard errors are now
+  computed from `vcov(model, use.hessian = FALSE)` and the fixed-effects model
+  matrix, and equal those of `predict(se.fit = TRUE)` (#636).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
