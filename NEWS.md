@@ -9,6 +9,9 @@
 
 ## Bug fixes
 
+* `ggpredict()` for `wbm` models (package *panelr*) no longer warns "row names
+  were found from a short variable and have been discarded" (#622).
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

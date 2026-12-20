@@ -46,7 +46,11 @@ get_predictions.wbm <- function(model,
     # find variables that are in the model frame, but not in the new data
     new_vars <- setdiff(colnames(transformed_data), colnames(data_grid))
     # bind to data grid
-    data_grid <- cbind(data_grid, transformed_data[1, new_vars])
+    # reset row names of the one-row frame, else `cbind()` warns that row
+    # names of a short variable were discarded
+    extra_vars <- transformed_data[1, new_vars, drop = FALSE]
+    rownames(extra_vars) <- NULL
+    data_grid <- cbind(data_grid, extra_vars)
 
     pred <- suppressWarnings(stats::predict(
       model,
