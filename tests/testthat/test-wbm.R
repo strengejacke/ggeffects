@@ -1,5 +1,5 @@
 skip_on_cran()
-skip_if_not_installed("panelr")
+skip_if_not_installed("panelr", minimum_version = "1.1.0")
 skip_if_not_installed("lme4")
 
 test_that("ggpredict, wbm, no row names warning", {
@@ -10,7 +10,7 @@ test_that("ggpredict, wbm, no row names warning", {
   d$IV <- as.vector(scale(d$union * 1 + rnorm(nrow(d))))
   d$M <- rnorm(nrow(d))
   d$Control <- d$fem
-  d$Weights <- sample(1:2, nrow(d), replace = TRUE)
+  d$Weights <- sample.int(2, nrow(d), replace = TRUE)
   d$ID <- d$id
   d$Wave <- d$t
   pd <- panelr::panel_data(d, id = ID, wave = Wave)
@@ -25,7 +25,7 @@ test_that("ggpredict, wbm, no row names warning", {
     model = "between",
     control = lme4::glmerControl(optimizer = "bobyqa")
   )
-  expect_no_warning(out <- ggpredict(m, c("IV", "M"), bias_correction = TRUE))
+  out <- expect_no_warning(ggpredict(m, c("IV", "M"), bias_correction = TRUE))
   expect_s3_class(out, "ggeffects")
   expect_true(all(is.finite(out$predicted)))
   expect_no_warning(ggpredict(m, c("IV", "M")))
