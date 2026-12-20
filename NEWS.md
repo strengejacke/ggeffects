@@ -7,6 +7,15 @@
   `ggeffect()`), including the thresholds in `plot()`. Previously, requesting
   the latent scale via `mode = "latent"` failed.
 
+* `plot()` gets a new argument `dash_nonsignificant`. If `TRUE`, the line of a
+  group is drawn dashed when the simple slope of the continuous first focal term
+  is not significant in that group (#384). Slopes are computed at the
+  `condition` values of the predictions and at the factor levels of the drawn
+  lines (averaged for `margin = "marginalmeans"` or `"empirical"`). The
+  argument is ignored with a message for polynomial, spline or trigonometric
+  first focal terms and for `colors = "bw"`. The default `FALSE` leaves plots
+  unchanged.
+
 ## Bug fixes
 
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
