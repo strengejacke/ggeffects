@@ -319,8 +319,10 @@
   for (i in intersect(colnames(newdata), colnames(model_frame))) {
     # `model.matrix()` converts character vectors into factors
     if (is.factor(model_frame[[i]]) || is.character(model_frame[[i]])) {
-      model_levels <- levels(as.factor(model_frame[[i]]))
-      if (nlevels(as.factor(newdata[[i]])) < length(model_levels)) {
+      model_levels <- levels(droplevels(as.factor(model_frame[[i]])))
+      grid_levels <- levels(as.factor(newdata[[i]]))
+      # restore if levels are missing or in a different order than in the model
+      if (all(grid_levels %in% model_levels) && !identical(grid_levels, model_levels)) {
         newdata[[i]] <- factor(
           as.character(newdata[[i]]),
           levels = model_levels,

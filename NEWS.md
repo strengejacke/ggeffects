@@ -23,6 +23,16 @@
   large probabilities, and covered the true value in only 73% to 93% of
   simulated samples with 50 observations.
 
+* The `vcov` argument now works for population-level predictions of *mclogit*
+  models. For `mclogit()`, the intervals combined standard errors on the
+  link-scale with probabilities, and `mblogit()` ignored the argument.
+
+* `ggpredict()` failed for *mclogit* models when a factor or character predictor
+  was held constant, and for `mclogit()` models with ordered factors or with
+  focal values of a factor that were not in the order of its levels. Predictions
+  of `mblogit()` models were wrong for character predictors and for focal values
+  in another order than the levels.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values
