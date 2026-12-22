@@ -295,6 +295,7 @@ ggpredict_helper <- function(model,
     margin = "mean_reference",
     model_name = NULL,
     bias_correction = if (is.null(glmmTMB_linv)) bias_correction else FALSE,
+    standard_error_scale = attr(prediction_data, "standard_error_scale", exact = TRUE),
     verbose = verbose
   )
   if (!is.null(glmmTMB_linv)) {

@@ -25,6 +25,7 @@
                                       latent = FALSE,
                                       latent_thresholds = NULL,
                                       bias_correction = FALSE,
+                                      standard_error_scale = NULL,
                                       verbose = TRUE) {
   # check correct labels
   if (!is.null(x.axis.labels) && length(x.axis.labels) != length(stats::na.omit(unique(data$x)))) {
@@ -57,6 +58,12 @@
   attr(data, "response_transform") <- response_transform
   attr(data, "untransformed_predictions") <- untransformed_predictions
   attr(data, "standard_error") <- data$std.error
+  if (is.null(standard_error_scale)) {
+    # simulated zero-inflated predictions have standard errors on the response scale
+    is_simulated <- isTRUE(model_info$is_zero_inflated) && isTRUE(startsWith(type, "zero_inflated"))
+    standard_error_scale <- if (is_simulated) "response" else "link"
+  }
+  attr(data, "standard_error_scale") <- standard_error_scale
   attr(data, "vcov") <- vcov_args
   attr(data, "margin") <- margin
   attr(data, "df") <- .get_df(model)
@@ -83,8 +90,9 @@
     }
     attr(data, "is.trial") <- ifelse(model_info$is_trial && inherits(model, "brmsfit"), "1", "0")
   }
-  attr(data, "link_inverse") <- .link_inverse(model, bias_correction = bias_correction)
-  attr(data, "link_function") <- insight::link_function(model)
+  prediction_link <- .prediction_link(model, model_info, type, margin, latent, bias_correction)
+  attr(data, "link_inverse") <- prediction_link$linkinv
+  attr(data, "link_function") <- prediction_link$linkfun
   attr(data, "n.trials") <- n.trials
   attr(data, "latent") <- latent
   attr(data, "latent_thresholds") <- latent_thresholds

@@ -63,3 +63,51 @@ test_that("ggpredict prediction interval, glm", {
     regex = "Can't simulate"
   )
 })
+
+test_that("ggemmeans prediction interval", {
+  skip_if_not_installed("emmeans")
+  skip_if_not_installed("MASS")
+  data(mtcars)
+  m <- lm(mpg ~ wt + hp, data = mtcars)
+  out <- ggemmeans(m, "wt [2,3]", interval = "prediction", ci_level = 0.9)
+  expected <- predict(m, new_data(m, "wt [2,3]"), interval = "prediction", level = 0.9)
+  expect_equal(out$predicted, expected[, "fit"], tolerance = 1e-4, ignore_attr = TRUE)
+  expect_equal(out$conf.low, expected[, "lwr"], tolerance = 1e-4, ignore_attr = TRUE)
+  expect_equal(out$conf.high, expected[, "upr"], tolerance = 1e-4, ignore_attr = TRUE)
+
+  # no prediction intervals for the probability of a response level
+  mtcars$gear <- factor(mtcars$gear)
+  m <- MASS::polr(gear ~ hp, data = mtcars, Hess = TRUE)
+  out1 <- ggemmeans(m, "hp [100,200]", interval = "prediction")
+  out2 <- ggemmeans(m, "hp [100,200]")
+  expect_equal(out1$conf.high, out2$conf.high, tolerance = 1e-6)
+
+  # same intervals as for `ggpredict()`, if all predictors are numeric
+  skip_if_not_installed("nlme")
+  models <- list(
+    nlme::gls(mpg ~ wt + hp, data = mtcars),
+    nlme::lme(mpg ~ wt + hp, random = ~ 1 | cyl, data = mtcars)
+  )
+  for (m in models) {
+    out1 <- ggemmeans(m, "wt [2,3]", interval = "prediction")
+    out2 <- ggpredict(m, "wt [2,3]", interval = "prediction")
+    expect_equal(out1$std.error, out2$std.error, tolerance = 1e-4)
+    expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-4)
+    expect_equal(out1$conf.high, out2$conf.high, tolerance = 1e-4)
+  }
+})
+
+test_that("ggemmeans prediction interval, rms", {
+  skip_if_not_installed("emmeans")
+  skip_if_not_installed("rms")
+  data(mtcars)
+  m1 <- rms::ols(mpg ~ wt + hp, data = mtcars, x = TRUE, y = TRUE)
+  m2 <- lm(mpg ~ wt + hp, data = mtcars)
+  grid <- data.frame(wt = 2:3, hp = mean(mtcars$hp))
+  for (i in c("confidence", "prediction")) {
+    out <- ggemmeans(m1, "wt [2,3]", interval = i)
+    expected <- predict(m2, grid, interval = i)
+    expect_equal(out$conf.low, expected[, "lwr"], tolerance = 1e-4, ignore_attr = TRUE)
+    expect_equal(out$conf.high, expected[, "upr"], tolerance = 1e-4, ignore_attr = TRUE)
+  }
+})

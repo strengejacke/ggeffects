@@ -17,6 +17,7 @@
                                              bias_correction = FALSE,
                                              latent = FALSE,
                                              latent_thresholds = NULL,
+                                             standard_error_scale = NULL,
                                              verbose = TRUE) {
   # check if outcome is log-transformed, and if so,
   # back-transform predicted values to response scale
@@ -79,6 +80,7 @@
     latent = latent,
     latent_thresholds = latent_thresholds,
     bias_correction = bias_correction,
+    standard_error_scale = standard_error_scale,
     verbose = verbose
   )
 }

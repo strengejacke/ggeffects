@@ -163,6 +163,7 @@ ggaverage <- function(model,
     vcov_args = if (isTRUE(vcov_arg)) NULL else vcov_arg,
     margin = "empirical",
     model_name = model_name,
+    standard_error_scale = if (type %in% c("invlink(link)", .linear_predictor_types)) "link" else "response",
     verbose = verbose
   )
 }

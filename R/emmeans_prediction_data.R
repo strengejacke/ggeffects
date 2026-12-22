@@ -415,7 +415,7 @@
   )
 
   if (!is.null(tmp)) {
-    .ggemmeans_add_confint(model, tmp, ci_level)
+    .ggemmeans_add_confint(model, tmp, ci_level, interval = interval)
   } else {
     NULL
   }

@@ -121,7 +121,7 @@ get_predictions_coxph <- function(model,
                                   verbose = TRUE,
                                   ...) {
   # does user want standard errors?
-  se <- !is.null(ci_level) && !is.na(ci_level)
+  se <- !is.null(vcov) || (!is.null(ci_level) && !is.na(ci_level))
 
   # compute ci, two-ways
   if (!is.null(ci_level) && !is.na(ci_level)) {
@@ -134,6 +134,25 @@ get_predictions_coxph <- function(model,
   dof <- .get_df(model)
   tcrit <- stats::qt(ci, df = dof)
 
+  # `predict()` uses this variance-covariance matrix for the standard errors. It
+  # centers predictors within strata, so standard errors refer to the same
+  # reference as the predictions
+  if (!is.null(vcov)) {
+    vcm <- .safe(.get_variance_covariance_matrix(model, vcov, vcov_args))
+    params <- names(stats::coef(model))
+    if (!is.null(colnames(vcm)) && all(params %in% colnames(vcm))) {
+      vcm <- vcm[params, params, drop = FALSE]
+    }
+    if (is.null(vcm) || !identical(dim(vcm), dim(model$var)) || anyNA(vcm)) {
+      se <- FALSE
+      if (verbose) {
+        insight::format_alert("Could not compute variance-covariance matrix of predictions. No confidence intervals are returned.") # nolint
+      }
+    } else {
+      model$var <- vcm
+    }
+  }
+
   prdat <- stats::predict(
     model,
     newdata = data_grid,
@@ -142,40 +161,7 @@ get_predictions_coxph <- function(model,
     ...
   )
 
-  # did user request standard errors? if yes, compute CI
-  if (!is.null(vcov) || (!is.null(interval) && interval == "prediction")) {
-    # copy predictions
-    data_grid$predicted <- exp(prdat$fit)
-
-    se.pred <- .standard_error_predictions(
-      model = model,
-      prediction_data = data_grid,
-      typical = typical,
-      terms = terms,
-      vcov = vcov,
-      vcov_args = vcov_args,
-      condition = condition,
-      interval = interval,
-      verbose = verbose
-    )
-
-    if (.check_returned_se(se.pred)) {
-      se.fit <- se.pred$se.fit
-      data_grid <- se.pred$prediction_data
-
-      # CI
-      data_grid$conf.low <- data_grid$predicted - tcrit * se.fit
-      data_grid$conf.high <- data_grid$predicted + tcrit * se.fit
-
-      # copy standard errors
-      attr(data_grid, "std.error") <- se.fit
-      attr(data_grid, "prediction.interval") <- attr(se.pred, "prediction_interval")
-    } else {
-      # CI
-      data_grid$conf.low <- NA
-      data_grid$conf.high <- NA
-    }
-  } else if (se) {
+  if (se) {
     # copy predictions
     data_grid$predicted <- exp(prdat$fit)
 
@@ -185,6 +171,8 @@ get_predictions_coxph <- function(model,
 
     # copy standard errors
     attr(data_grid, "std.error") <- prdat$se.fit
+    # there are no prediction intervals for hazard ratios
+    attr(data_grid, "prediction.interval") <- FALSE
   } else {
     # copy predictions
     data_grid$predicted <- exp(as.vector(prdat))

@@ -60,6 +60,7 @@ get_predictions.clmm <- function(model,
 
   # copy standard errors
   attr(data_grid, "std.error") <- data_grid$std.error
+  attr(data_grid, "standard_error_scale") <- "response"
 
   data_grid
 }

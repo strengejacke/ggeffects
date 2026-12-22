@@ -10,7 +10,9 @@
 #' Pooling is applied to the predicted values on the scale of the *linear predictor*,
 #' not on the response scale, in order to have accurate pooled estimates and
 #' standard errors. The final pooled predicted values are then transformed to
-#' the response scale, using [`insight::link_inverse()`].
+#' the response scale, using [`insight::link_inverse()`]. Standard errors that
+#' refer to the response scale, e.g. for `margin = "empirical"`, are converted
+#' to the scale of the linear predictor with the delta method.
 #' For binomial-logit predictions integrated over a normal random intercept,
 #' pooling uses the marginal logit and its delta-method standard error,
 #' holding each fitted intercept standard deviation fixed.
@@ -97,6 +99,25 @@ pool_predictions <- function(x, ...) {
     dof <- Inf
   }
 
+  # predicted values, before the response was back-transformed
+  predicted_values <- lapply(original_x, function(prediction) {
+    untransformed_predictions <- attributes(prediction)$untransformed_predictions
+    if (back_transform && !is.null(untransformed_predictions)) {
+      untransformed_predictions
+    } else {
+      prediction$predicted
+    }
+  })
+
+  # standard errors that refer to the response scale
+  original_x <- Map(function(prediction, predicted) {
+    response_scale <- identical(attributes(prediction)$standard_error_scale, "response")
+    if (response_scale && !any(marginal) && !is.null(prediction$std.error)) {
+      prediction$std.error <- .link_scale_std_error(prediction$std.error, predicted, link_fun, link_inv)
+    }
+    prediction
+  }, original_x, predicted_values)
+
   # pool predictions -----
 
   pooled_predictions <- original_x[[1]]
@@ -106,15 +127,7 @@ pool_predictions <- function(x, ...) {
   for (i in 1:n_rows) {
     # pooled estimate
     pooled_pred <- unlist(
-      lapply(original_x, function(j) {
-        untransformed_predictions <- attributes(j)$untransformed_predictions
-        if (back_transform && !is.null(untransformed_predictions)) {
-          predictions_to_process <- untransformed_predictions[i]
-        } else {
-          predictions_to_process <- j$predicted[i]
-        }
-        link_fun(predictions_to_process)
-      }),
+      lapply(predicted_values, function(j) link_fun(j[i])),
       use.names = FALSE
     )
     pooled_predictions$predicted[i] <- mean(pooled_pred, na.rm = TRUE)
@@ -188,8 +201,9 @@ pool_predictions <- function(x, ...) {
     attr(pooled_predictions, "back_transform") <- FALSE
     attr(pooled_predictions, "link_inverse") <- stats::plogis
     attr(pooled_predictions, "link_function") <- stats::qlogis
-    attr(pooled_predictions, "standard_error") <- pooled_predictions$std.error
   }
+  attr(pooled_predictions, "standard_error") <- pooled_predictions$std.error
+  attr(pooled_predictions, "standard_error_scale") <- "link"
 
   pooled_predictions
 }
