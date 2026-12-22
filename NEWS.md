@@ -51,6 +51,16 @@
 
 * Fixed issue with wrong calculation of degrees of freedom when pooling predictions.
 
+* Confidence intervals of `ggpredict()` for *polr* models ignored the uncertainty
+  of the thresholds. They had zero width if all predictors were zero or at their
+  reference level, and were too wide for predictors with values far from zero.
+  Intervals for models with other links than logit were not centred at the
+  prediction. Standard errors now differ between response levels, and a matrix
+  for `vcov` needs to include the thresholds. Calls with a single focal value,
+  like `"x [1]"`, no longer fail.
+  `interval = "prediction"` returns confidence intervals, because prediction
+  intervals are not defined for the probability of a response level.
+
 * Preserve prediction rows when checking labels for plots and summaries.
 
 * For binomial-logit `glmmTMB` models with one random intercept and no
