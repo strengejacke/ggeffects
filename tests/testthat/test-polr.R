@@ -123,6 +123,134 @@ withr::with_options(
       expect_identical(nrow(pr), 6L)
     })
 
+    test_that("ggpredict, polr, standard errors include the thresholds", {
+      skip_if_not_installed("marginaleffects")
+      # derivatives of the inverse links at the predicted probabilities
+      slopes <- list(
+        logistic = function(p) stats::dlogis(stats::qlogis(p)),
+        probit = function(p) stats::dnorm(stats::qnorm(p)),
+        cloglog = function(p) -(1 - p) * log(1 - p),
+        cauchit = function(p) stats::dcauchy(stats::qcauchy(p))
+      )
+      for (method in names(slopes)) {
+        model <- MASS::polr(
+          Sat ~ Infl + Type + Cont,
+          weights = Freq, data = housing, method = method, Hess = TRUE,
+          start = c(stats::coef(fit), fit$zeta)
+        )
+        out <- as.data.frame(ggpredict(model, "Infl"))
+        out <- out[order(match(out$response.level, model$lev), out$x), ]
+        grid <- data.frame(Infl = levels(housing$Infl), Type = "Tower", Cont = "Low")
+        expected <- marginaleffects::predictions(model, newdata = grid, type = "probs")
+        expected <- expected[order(match(expected$group, model$lev), match(expected$Infl, grid$Infl)), ]
+        expect_equal(out$predicted, expected$estimate, tolerance = 1e-5)
+        expect_equal(out$std.error * slopes[[method]](out$predicted), expected$std.error, tolerance = 1e-3)
+        expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
+      }
+    })
+
+    test_that("ggpredict, polr, arguments vcov, ci_level and interval", {
+      out <- ggpredict(fit, "Infl")
+      out2 <- ggpredict(fit, "Infl", vcov = 4 * vcov(fit))
+      expect_equal(out2$std.error, 2 * out$std.error, tolerance = 1e-6)
+      out3 <- ggpredict(fit, "Infl", ci_level = 0.5)
+      tcrit <- stats::qt(0.75, df = insight::get_df(fit, type = "wald"))
+      conf_high <- stats::plogis(stats::qlogis(out$predicted) + tcrit * out$std.error)
+      expect_equal(out3$conf.high, conf_high, tolerance = 1e-6)
+      # there are only confidence intervals
+      out4 <- ggpredict(fit, "Infl", interval = "prediction")
+      expect_equal(out4$conf.high, out$conf.high, tolerance = 1e-6)
+      expect_false(attr(out4, "prediction.interval"))
+      # covariance matrix without thresholds
+      slopes <- names(stats::coef(fit))
+      expect_message(
+        {
+          out5 <- ggpredict(fit, "Infl", vcov = vcov(fit)[slopes, slopes])
+        },
+        "Could not compute variance-covariance matrix"
+      )
+      expect_equal(out5$predicted, out$predicted, tolerance = 1e-6)
+    })
+
+    test_that("ggpredict, polr, probabilities close to zero and one", {
+      set.seed(3)
+      d <- data.frame(x = rnorm(500))
+      d$y <- cut(2 * d$x + log(rexp(500)), c(-Inf, -2, 0, 2, Inf), labels = c("A", "B", "C", "D"))
+      model <- MASS::polr(y ~ x, data = d, method = "cloglog", Hess = TRUE)
+      out <- as.data.frame(ggpredict(model, "x [-6,-0.6,1,4]"))
+      expect_false(anyNA(out$conf.low))
+      expect_true(all(out$conf.low <= out$predicted & out$predicted <= out$conf.high))
+      # P(y = "D") = exp(-exp(threshold - eta)) on the scale log(-log(1 - p))
+      out <- out[out$x == -0.6 & out$response.level == "D", ]
+      expect_lt(out$conf.high, 1e-6)
+    })
+
+    test_that("ggpredict, polr, terms with transformations, contrasts and special names", {
+      skip_if_not_installed("marginaleffects")
+      set.seed(2)
+      d <- data.frame(income = rlnorm(400, 1, 1.2), g = factor(sample(c("m", "w", "x"), 400, TRUE)))
+      latent <- 0.7 * log(d$income) + 0.4 * (d$g == "w") + rlogis(400)
+      d$y <- cut(latent, c(-Inf, 0, 1.5, Inf), labels = c("A", "B", "C"))
+      # same model with default contrasts
+      reference <- MASS::polr(y ~ log(income) * g, data = d, Hess = TRUE)
+      d[["house income"]] <- d$income
+      contrasts(d$g) <- contr.sum(3)
+      model <- MASS::polr(y ~ log(`house income`) * g, data = d, Hess = TRUE)
+      # no predictions for a negative income
+      out <- suppressWarnings(ggpredict(model, c("g", "house income [-1,2,20]"), verbose = FALSE))
+      out <- as.data.frame(out)
+      expect_identical(is.na(out$std.error), out$group == "-1")
+      out <- out[out$group != "-1", ]
+      out <- out[order(match(out$response.level, model$lev), out$group, out$x), ]
+      grid <- expand.grid(g = levels(d$g), income = c(2, 20))
+      expected <- marginaleffects::predictions(reference, newdata = grid, type = "probs")
+      expected <- expected[order(match(expected$group, model$lev), expected$rowid), ]
+      expect_equal(out$predicted, expected$estimate, tolerance = 1e-3)
+      expect_equal(out$std.error * out$predicted * (1 - out$predicted), expected$std.error, tolerance = 1e-3)
+      # names in the variance-covariance matrix can have backticks
+      out1 <- ggpredict(model, "house income [2,20]", verbose = FALSE)
+      out2 <- ggpredict(model, "house income [2,20]", vcov = vcov(model), verbose = FALSE)
+      expect_equal(out2$std.error, out1$std.error, tolerance = 1e-6)
+      expect_false(anyNA(out2$std.error))
+    })
+
+    test_that("get_predictions, polr, without terms", {
+      grid <- data_grid(fit, "Infl")
+      out <- get_predictions(fit, data_grid = grid)
+      expect_identical(nrow(out), 9L)
+      expected <- ggpredict(fit, "Infl")
+      expect_equal(sort(out$std.error), sort(expected$std.error), tolerance = 1e-6)
+    })
+
+    test_that("ggpredict, polr, loglog link", {
+      skip_if_not_installed("marginaleffects")
+      model <- MASS::polr(
+        Sat ~ Infl + Type + Cont,
+        weights = Freq, data = housing, method = "loglog", Hess = TRUE,
+        start = c(stats::coef(fit), fit$zeta)
+      )
+      grid <- data_grid(fit, "Infl")
+      out <- get_predictions(model, data_grid = grid, terms = "Infl", link_inverse = function(x) exp(-exp(-x)))
+      out <- out[order(match(out$response.level, model$lev), out$Infl), ]
+      expected <- marginaleffects::predictions(model, newdata = grid, type = "probs")
+      expected <- expected[order(match(expected$group, model$lev), expected$Infl), ]
+      expect_equal(out$std.error * -out$predicted * log(out$predicted), expected$std.error, tolerance = 1e-3)
+      expect_true(all(out$conf.low < out$predicted & out$predicted < out$conf.high))
+    })
+
+    test_that("ggpredict, polr, rows are sorted by focal terms", {
+      out <- as.data.frame(ggpredict(fit, c("Infl", "Type", "Cont")))
+      expect_identical(order(out$x, out$group, out$facet, match(out$response.level, fit$lev)), seq_len(nrow(out)))
+    })
+
+    test_that("ggpredict, polr, single value of the focal term", {
+      single <- as.data.frame(ggpredict(fit, "Infl [High]"))
+      several <- as.data.frame(ggpredict(fit, "Infl [Low,High]"))
+      several <- several[several$x == "High", ]
+      columns <- c("predicted", "std.error", "conf.low", "conf.high", "response.level")
+      expect_equal(single[columns], several[columns], ignore_attr = TRUE, tolerance = 1e-6)
+    })
+
     test_that("ggemmeans, polr", {
       p1 <- ggemmeans(fit, "Infl", condition = c(Type = "Tower", Cont = "Low"))
       p2 <- ggpredict(fit, "Infl")
