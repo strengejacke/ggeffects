@@ -118,8 +118,6 @@ ggemmeans <- function(
       model,
       data_grid,
       cleaned_terms,
-      bias_correction = bias_correction,
-      residual_variance = residual_variance,
       weights = weights,
       ...
     )
@@ -132,16 +130,10 @@ ggemmeans <- function(
 
     prediction_data <- .ggemmeans_zi_predictions(
       model = model,
-      model_frame = model_frame,
       preds = preds,
       ci_level = ci_level,
       interval = interval,
-      terms = terms,
-      cleaned_terms = cleaned_terms,
-      typical = typical,
-      condition = condition,
-      nsim = nsim,
-      type = type
+      nsim = nsim
     )
     pmode <- "response"
   } else if (
@@ -155,35 +147,29 @@ ggemmeans <- function(
     # here we go zero-inflation probabilities. ----------
     # ---------------------------------------------------
 
-    # .emmeans_mixed_zi() returns a list with two items, the first one is the
-    # emmeans object for the conditional component, the second one is the
-    # zero-inflated part
     preds <- .emmeans_mixed_zi(
       model,
       data_grid,
       cleaned_terms,
-      ci_level,
-      bias_correction = bias_correction,
-      residual_variance = residual_variance,
       weights = weights,
+      components = "zero_inflated",
       ...
     )
 
+    if (is.null(ci_level) || is.na(ci_level)) {
+      crit <- NA
+    } else {
+      crit <- stats::qt((1 + ci_level) / 2, df = .get_df(model))
+    }
+    eta <- preds$zero_inflated$emmean
     prediction_data <- data.frame(
-      predicted = stats::plogis(preds$x2$emmean),
-      std.error = preds$x2$SE,
-      conf.low = stats::plogis(preds$x2$asymp.LCL),
-      conf.high = stats::plogis(preds$x2$asymp.UCL)
+      preds$focal_terms,
+      predicted = stats::plogis(eta),
+      std.error = preds$zero_inflated$SE,
+      conf.low = stats::plogis(eta - crit * preds$zero_inflated$SE),
+      conf.high = stats::plogis(eta + crit * preds$zero_inflated$SE)
     )
-    term_pos <- which(colnames(preds$x2) == "emmean")
-    prediction_data <- cbind(preds$x2[1:(term_pos - 1)], prediction_data)
-    pmode <- .get_prediction_mode_argument(
-      model,
-      model_info,
-      type,
-      additional_dot_args,
-      verbose = verbose
-    )
+    pmode <- "response"
   } else {
     # here we go with all other prediction-types. ----------
     # ------------------------------------------------------
@@ -243,6 +229,14 @@ ggemmeans <- function(
 
   # return NULL on error
   if (is.null(prediction_data)) {
+    return(NULL)
+  }
+
+  # for example, if the model matrix is rank deficient
+  if (!is.null(prediction_data$predicted) && all(is.na(prediction_data$predicted))) {
+    insight::format_alert(
+      "Estimated marginal means are not estimable for the requested values of the focal terms."
+    )
     return(NULL)
   }
 

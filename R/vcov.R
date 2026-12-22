@@ -390,7 +390,8 @@ vcov.ggeffects <- function(object,
                                             vcov,
                                             vcov_args,
                                             skip_if_null = FALSE,
-                                            verbose = TRUE) {
+                                            verbose = TRUE,
+                                            component = "conditional") {
   # check if robust vcov-matrix is requested
   if (is.null(vcov) && skip_if_null) {
     vcm <- NULL
@@ -418,16 +419,16 @@ vcov.ggeffects <- function(object,
         model,
         vcov = vcov,
         vcov_args = vcov_args,
-        component = "conditional"
+        component = component
       )))
     }
     # for zero-inflated models, remove zero-inflation part from vcov
-    if (inherits(model, c("zeroinfl", "hurdle", "zerotrunc"))) {
+    if (component == "conditional" && inherits(model, c("zeroinfl", "hurdle", "zerotrunc"))) {
       vcm <- vcm[!startsWith(rownames(vcm), "zero_"), !startsWith(rownames(vcm), "zero_"), drop = FALSE]
     }
   } else {
     # get variance-covariance-matrix, depending on model type
-    vcm <- suppressMessages(insight::get_varcov(model, component = "conditional"))
+    vcm <- suppressMessages(insight::get_varcov(model, component = component))
   }
   vcm
 }

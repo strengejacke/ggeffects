@@ -80,7 +80,7 @@ get_predictions.glmmTMB <- function(model,
     # add `...` arguments
     pr_args <- c(pr_args, additional_dot_args)
     # remove arguments not supported by `predict()`
-    pr_args$sigma <- NULL
+    pr_args[c("sigma", "nsim")] <- NULL
 
     # call predict with argument list
     prdat <- as.vector(do.call(stats::predict, pr_args))
@@ -96,37 +96,13 @@ get_predictions.glmmTMB <- function(model,
     }
 
     if (se) {
-      model_frame <- insight::get_data(model, source = "frame", verbose = FALSE)
-
-      # we need a data grid with combination from *all* levels for
-      # all model predictors, so the data grid has the same number
-      # of rows as our simulated data from ".simulate_zi_predictions"
-
-      newdata <- .data_grid(
-        model = model,
-        model_frame = model_frame,
-        terms = terms,
-        typical = typical,
-        factor_adjustment = FALSE,
-        show_pretty_message = FALSE,
-        condition = condition,
-        verbose = verbose
-      )
-
       # Since the zero inflation and the conditional model are working in "opposite
       # directions", confidence intervals can not be derived directly  from the
       # "predict()"-function. Thus, confidence intervals for type = "zero_inflated" are
       # based on quantiles of simulated draws from a multivariate normal distribution
       # (see also _Brooks et al. 2017, pp.391-392_ for details).
 
-      prdat.sim <- .simulate_zi_predictions(
-        model,
-        newdata,
-        nsim,
-        terms,
-        typical = typical,
-        condition
-      )
+      prdat.sim <- .simulate_zi_predictions(model, data_grid, nsim)
 
       if (is.null(prdat.sim) || inherits(prdat.sim, c("error", "warning"))) {
         if (verbose) {
@@ -141,28 +117,12 @@ get_predictions.glmmTMB <- function(model,
         predicted_data$conf.low <- NA
         predicted_data$conf.high <- NA
       } else {
-        # we need two data grids here: one for all combination of levels from the
-        # model predictors ("newdata"), and one with the current combinations only
-        # for the terms in question ("data_grid"). "sims" has always the same
-        # number of rows as "newdata", but "data_grid" might be shorter. So we
-        # merge "data_grid" and "newdata", add mean and quantiles from "sims"
-        # as new variables, and then later only keep the original observations
-        # from "data_grid" - by this, we avoid unequal row-lengths.
-
-        sims <- exp(prdat.sim$cond) * (1 - stats::plogis(prdat.sim$zi))
-        predicted_data <- .join_simulations(data_grid, newdata, prdat, sims, ci, clean_terms)
+        predicted_data <- .add_simulated_intervals(data_grid, prdat, prdat.sim, ci)
 
         # if we want to condition on random effects, we need to add residual
         # variance to the confidence intervals
         if (identical(interval, "prediction")) {
-          revar <- .get_residual_variance(model)
-          # get link-function and back-transform fitted values
-          # to original scale, so we compute proper CI
-          if (!is.null(revar)) {
-            predicted_data$conf.low <- exp(lf(predicted_data$conf.low) - tcrit * sqrt(revar))
-            predicted_data$conf.high <- exp(lf(predicted_data$conf.high) + tcrit * sqrt(revar))
-            predicted_data$std.error <- sqrt(predicted_data$std.error^2 + revar)
-          }
+          predicted_data <- .add_residual_variance(predicted_data, model, tcrit)
         }
       }
     } else {
@@ -204,7 +164,7 @@ get_predictions.glmmTMB <- function(model,
     # add `...` arguments
     pr_args <- c(pr_args, additional_dot_args)
     # remove arguments not supported by `predict()`
-    pr_args$sigma <- NULL
+    pr_args[c("sigma", "nsim")] <- NULL
 
     # call predict with argument list
     prdat <- do.call(stats::predict, pr_args)

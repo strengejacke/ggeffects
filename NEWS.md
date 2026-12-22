@@ -77,6 +77,53 @@
   and an interaction term. They were wrong or missing when the count model used
   `poly()`, `ns()`, `scale()` or similar functions.
 
+* Confidence intervals of *zeroinfl* and *hurdle* models with `type = "zi_prob"`
+  used the standard errors of the count model. They now use the zero model and
+  its link function. Predictions of *hurdle* models for this type are ratios of
+  two probabilities. Their standard errors are now based on both parts of the
+  model, and predictions above 1 are no longer `NaN`.
+
+* Confidence intervals of *zeroinfl* and *hurdle* models with
+  `type = "zero_inflated"` ignored offsets, the covariance between both parts of
+  the model, the truncated distribution of *hurdle* models, and link functions
+  other than the logit link. They were wrong or missing for models with
+  `poly()`, `ns()` or `scale()`, and when the formula had only one part. They
+  also ignored `vcov`.
+
+* Confidence intervals of *glmmTMB* and *MixMod* models with
+  `type = "zero_inflated"` ignored offsets and contrasts that were set in the
+  call to the model. They were wrong for negative predictions, and for link
+  functions other than the log link, e.g. for `beta_family()`. For these link
+  functions, `ggemmeans()` also returned wrong predictions.
+
+* `ggemmeans()` with `type = "zero_inflated"` failed for *glmmTMB* and *MixMod*
+  models without predictors in the zero-inflation model, and ignored `weights`
+  for this part of the model. The same applied to `type = "zi_prob"` for
+  *glmmTMB* models. For *MixMod* models, `ggemmeans()` failed when only the
+  zero-inflation model had the focal term, and returned wrong predictions when
+  both parts of the model had different predictors. For both classes,
+  `ggemmeans()` ignored `condition`.
+
+* `ggpredict(type = "zero_inflated")` for *MixMod* models returned the mean of
+  the simulated values instead of the predicted values, and failed if there were
+  exactly two predictions. Confidence intervals were wrong or missing for models
+  with `poly()`, `ns()` or `scale()`, or when a factor was held constant.
+  Predictions for models with ordered factors were wrong.
+
+* `ci_level = NA` is no longer ignored for *zeroinfl* and *hurdle* models, and
+  for `type = "zero_inflated"` in *MixMod* models and `ggemmeans()`.
+
+* The upper confidence limit and the standard error for `type = "zero_inflated"`
+  were too low when the lower limit was cut at zero. Standard errors are now
+  based on the same quantiles of the simulated predictions as the limits.
+
+* Prediction intervals for `type = "zero_inflated"` added the residual standard
+  deviation to the limits of the confidence intervals, so they were too wide.
+  They now combine the variances.
+
+* `ggemmeans()` returns `NULL` with a message when no marginal mean is estimable.
+  The printed predictions were group numbers.
+
 * `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
   no longer fails with "logical subscript too long" when testing categorical
   focal terms (#668).

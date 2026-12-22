@@ -129,7 +129,10 @@
 #'   - `"zi_prob"`
 #'
 #'     Returns the predicted zero-inflation probability, i.e. probability of a
-#'     structural or "true" zero.
+#'     structural or "true" zero. For models of class `hurdle`, this is the same
+#'     value as `predict(type = "zero")`, i.e. the probability of a non-zero
+#'     count, divided by the probability of a non-zero count according to the
+#'     count component. This ratio can be larger than 1.
 #'
 #'   - `"simulate"`
 #'
@@ -765,6 +768,9 @@ predict_response <- function(
     }
   )
 
-  attr(out, "model.name") <- model_name
+  # `ggemmeans()` returns `NULL` if there are no estimable marginal means
+  if (!is.null(out)) {
+    attr(out, "model.name") <- model_name
+  }
   out
 }
