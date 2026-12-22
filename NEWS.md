@@ -51,6 +51,13 @@
 
 * Fixed issue with wrong calculation of degrees of freedom when pooling predictions.
 
+* Confidence intervals for models with a chi-squared statistic were based on a
+  t-distribution with one degree of freedom, so 95% intervals were 6.5 times too
+  wide on the link-scale. This affected `ggpredict()` for *geeglm* models and for
+  *coxph* models with `frailty()` or `pspline()`, and `margin = "empirical"` and
+  `pool_predictions()` for *geeglm* and *logistf* models (#628). *vgam* models
+  without smooth terms now have confidence intervals.
+
 * Preserve prediction rows when checking labels for plots and summaries.
 
 * For binomial-logit `glmmTMB` models with one random intercept and no
