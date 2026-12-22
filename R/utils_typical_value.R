@@ -17,8 +17,10 @@
   fnames <- names(fun)
 
   if (!is.null(fnames)) {
-    if (is.integer(x)) {
-      fun <- fun[which(fnames %in% c("integer", "i"))]
+    if (is.integer(x) && is.numeric(x)) {
+      # without function for integers, use the function for numeric values.
+      # `is.numeric()` is `FALSE` for dates, which can be stored as integers
+      fun <- c(fun[fnames %in% c("integer", "i")], fun[fnames %in% c("numeric", "n")])[1]
       x <- as.numeric(x)
     } else if (is.numeric(x)) {
       fun <- fun[which(fnames %in% c("numeric", "n"))]
@@ -28,6 +30,9 @@
         insight::format_alert("Function for typical value for factors must be either `mode` or `reference`. Using `reference` as function for typical value.") # nolint
         fun <- "reference"
       }
+    } else {
+      # e.g. character or logical vectors, use the most common value
+      fun <- "mode"
     }
   }
 

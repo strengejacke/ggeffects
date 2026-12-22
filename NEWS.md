@@ -81,6 +81,15 @@
   terms lost their basis, which also affected models with interactions or
   offsets.
 
+* Requested levels with the name of an R function, such as `"f [c]"` or
+  `"f [t]"`, are now used as values. Before, `ggpredict()` failed with "factor f
+  has new levels" for factors, and returned other levels for character
+  predictors.
+
+* `predict_response()` with `margin = "mean_mode"` no longer fails when a
+  character or integer predictor is held constant. Character predictors are held
+  at their most common value, and integers at their mean.
+
 # ggeffects 2.3.2
 
 * Fixed issues related to latest _glmmTMB_ update.
