@@ -85,10 +85,10 @@
       # values at function ---------------------------------------------
 
       # else, we also may have a character expression. This may
-      # either be the name of a valid function. In this case, we
+      # either be a value of the variable. In this case, simply return
+      # it. Else, it might be the name of a valid function, and we
       # transform the values for predictions using this function.
-      # Else, it also might be the name of a value labels, so no
-      # valid function name. In this case, simply return the label.
+      # Else, it might be the name of an object.
 
       if (x == "pretty") {
         # return pretty range
@@ -96,16 +96,14 @@
       } else if (x %in% at_pattern || startsWith(x, "percentile")) {
         # return at specific values
         x <- values_at(model_frame[[y]], values = x)
-      } else {
+      } else if (!x %in% unique(model_frame[[y]])) {
+        # values of the variable are kept as is, even if a function has the
+        # same name, e.g. "c" or "t"
 
         # transform values by function
         funtrans <- try(match.fun(x), silent = TRUE)
         if (!inherits(funtrans, "try-error") && !is.null(model_frame)) {
           x <- funtrans(sort(unique(model_frame[[y]])))
-
-          # is x a value from vector?
-        } else if (x %in% unique(model_frame[[y]])) {
-          x
 
           # return values of a vector
         } else {
