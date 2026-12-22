@@ -155,6 +155,258 @@ test_that("robust SE for character predictors, factor levels in terms and two fo
 })
 
 
+test_that("standard errors refer to the levels at which factors are held constant", {
+  set.seed(123)
+  n <- 300
+  d <- data.frame(
+    x = rnorm(n),
+    f = factor(sample(c("a", "b", "c"), n, replace = TRUE, prob = c(0.2, 0.5, 0.3))),
+    chr = sample(c("r", "k", "s"), n, replace = TRUE),
+    ord = factor(sample(c("lo", "mid", "hi"), n, replace = TRUE), levels = c("lo", "mid", "hi"), ordered = TRUE),
+    num = sample(c(1, 2, 7), n, replace = TRUE, prob = c(0.2, 0.5, 0.3)),
+    stringsAsFactors = FALSE
+  )
+  d[["my f"]] <- d$f
+  d$y <- d$x + (d$f == "b") + rnorm(n)
+  # standard errors and square root of the diagonal of vcov(), compared to X V X'
+  expect_se <- function(model, newdata, ...) {
+    out <- predict_response(model, ..., vcov = stats::vcov(model), verbose = FALSE)
+    tt <- stats::delete.response(stats::terms(model))
+    X <- stats::model.matrix(tt, newdata, contrasts.arg = model$contrasts, xlev = model$xlevels)
+    expected <- sqrt(rowSums((X %*% stats::vcov(model)) * X))
+    expect_equal(out$std.error, expected, tolerance = 1e-6, ignore_attr = TRUE)
+    expect_equal(sqrt(diag(vcov(out))), expected, tolerance = 1e-6, ignore_attr = TRUE)
+  }
+  ordered_level <- function(i) factor(i, levels = levels(d$ord), ordered = TRUE)
+
+  m1 <- lm(y ~ x * f + chr, data = d)
+  grid <- data.frame(x = 0:1, f = "b", chr = "s")
+  expect_se(m1, grid, terms = "x [0,1]", condition = c(f = "b", chr = "s"))
+  # most frequent levels
+  m2 <- lm(y ~ x + f, data = d)
+  expect_se(m2, data.frame(x = 0:1, f = "b"), terms = "x [0,1]", margin = "mean_mode")
+
+  # ordered factors
+  m3 <- lm(y ~ x + ord, data = d)
+  expect_se(m3, data.frame(x = 0:1, ord = ordered_level("hi")), terms = "x [0,1]", condition = c(ord = "hi"))
+  expect_se(m3, data.frame(x = mean(d$x), ord = ordered_level(c("lo", "mid", "hi"))), terms = "ord")
+
+  # contrasts of the model
+  m4 <- lm(y ~ x + f, data = d, contrasts = list(f = "contr.sum"))
+  expect_se(m4, data.frame(x = 0:1, f = "b"), terms = "x [0,1]", condition = c(f = "b"))
+  expect_se(m4, data.frame(x = mean(d$x), f = c("a", "b", "c")), terms = "f")
+  m5 <- lm(y ~ x + `my f`, data = d, contrasts = list(`my f` = "contr.sum"))
+  grid <- data.frame(x = mean(d$x), `my f` = c("a", "b", "c"), check.names = FALSE)
+  suppressWarnings(expect_se(m5, grid, terms = "my f"))
+
+  # numeric variables, converted to factor in the formula
+  m6 <- lm(y ~ x + factor(num), data = d)
+  expect_se(m6, data.frame(x = 0:1, num = 2), terms = "x [0,1]", margin = "mean_mode")
+  expect_se(m6, data.frame(x = 0:1, num = 7), terms = "x [0,1]", condition = c(num = 7))
+})
+
+
+test_that("standard errors when factors are grouping variables or have unused levels", {
+  skip_if_not_installed("nlme")
+  data(Oats, package = "nlme")
+  oats <- as.data.frame(Oats)
+  # different numbers of observations, so standard errors differ between levels
+  oats <- oats[!(oats$Variety == "Victory" & oats$nitro > 0.3) & !(oats$Variety == "Marvellous" & oats$nitro == 0), ]
+  lev <- c("Golden Rain", "Marvellous", "Victory")
+  oats$Variety <- factor(as.character(oats$Variety), levels = c("unused", lev))
+  oats$ordered <- factor(as.character(oats$Variety), levels = c("unused", lev), ordered = TRUE)
+  expect_se <- function(model, mm, ...) {
+    out <- ggpredict(model, ..., verbose = FALSE)
+    expected <- sqrt(rowSums((mm %*% as.matrix(vcov(model))) * mm))
+    expect_equal(out$std.error, expected, tolerance = 1e-6, ignore_attr = TRUE)
+    expect_equal(sqrt(diag(vcov(out))), expected, tolerance = 1e-6, ignore_attr = TRUE)
+  }
+  grid <- data.frame(nitro = mean(oats$nitro), Variety = factor(lev), ordered = factor(lev, ordered = TRUE))
+  mm <- stats::model.matrix(~ nitro + Variety, grid)
+  mm_ordered <- stats::model.matrix(~ nitro + ordered, grid)
+
+  m1 <- nlme::gls(yield ~ nitro + Variety, data = oats)
+  expect_se(m1, mm, "Variety")
+  m2 <- nlme::gls(yield ~ nitro + ordered, data = oats)
+  expect_se(m2, mm_ordered, "ordered")
+  # factor is fixed effect and grouping variable
+  m3 <- nlme::lme(yield ~ nitro + Variety, random = ~ 1 | Block / Variety, data = oats)
+  expect_se(m3, mm, "Variety")
+  expect_se(m3, mm[3:2, ], "Variety [Victory,Marvellous]")
+  mm[, "nitro"] <- 0
+  expect_se(m3, mm[3, , drop = FALSE], "nitro [0]", condition = c(Variety = "Victory"))
+})
+
+
+test_that("vcov() has one row for each prediction, also for grouping variables", {
+  skip_if_not_installed("lme4")
+  data(sleepstudy, package = "lme4")
+  m <- lme4::lmer(Reaction ~ Days + (1 | Subject), data = sleepstudy)
+  out <- ggpredict(m, c("Days [0,5]", "Subject [308,309,310]"), type = "random")
+  expect_identical(dim(vcov(out)), c(6L, 6L))
+})
+
+
+test_that("rows of vcov() are in the order of the predictions", {
+  data(mtcars)
+  m <- lm(mpg ~ wt * factor(am) + hp * qsec, data = mtcars)
+  for (focal in list(
+    c("wt [3,2]", "am", "hp [200,100]"),
+    c("wt [2,3]", "am [1,0]", "hp [200,100]", "qsec [18,16,17]")
+  )) {
+    out <- ggpredict(m, focal, verbose = FALSE)
+    # these standard errors are from predict()
+    expect_equal(sqrt(diag(vcov(out))), out$std.error, tolerance = 1e-6, ignore_attr = TRUE)
+  }
+
+  # models and arguments with standard errors from the covariance matrix
+  d_order <- mtcars
+  d_order$gear <- factor(d_order$gear, labels = c("three", "four", "five"))
+  attr(d_order$gear, "labels") <- c(A = "three", B = "four", C = "five")
+  focal <- c("wt [2,3]", "hp [100,200]", "qsec [20,16]", "gear [five,three]")
+  m <- lm(mpg ~ wt * hp + qsec + gear, data = d_order)
+  for (i in list(focal, focal[-3])) {
+    out <- ggpredict(m, i, verbose = FALSE)
+    expect_equal(sqrt(diag(vcov(out))), out$std.error, tolerance = 1e-6, ignore_attr = TRUE)
+    out <- ggpredict(m, i, vcov = 4 * stats::vcov(m), verbose = FALSE)
+    expect_equal(2 * sqrt(diag(vcov(out))), out$std.error, tolerance = 1e-6, ignore_attr = TRUE)
+  }
+
+  skip_if_not_installed("nlme")
+  m <- nlme::gls(mpg ~ wt * hp + qsec + gear, data = d_order)
+  out <- ggpredict(m, focal, verbose = FALSE)
+  expect_equal(sqrt(diag(vcov(out))), out$std.error, tolerance = 1e-6, ignore_attr = TRUE)
+})
+
+
+test_that("aliased coefficients are ignored for standard errors", {
+  data(mtcars)
+  mtcars$cyl <- factor(mtcars$cyl)
+  mtcars$wt2 <- 2 * mtcars$wt
+  m1 <- lm(mpg ~ wt + wt2 + cyl, data = mtcars)
+  out <- ggpredict(m1, "cyl", vcov = stats::vcov(m1), verbose = FALSE)
+  m2 <- lm(mpg ~ wt + cyl, data = mtcars)
+  expect_equal(out$std.error, ggpredict(m2, "cyl")$std.error, tolerance = 1e-6)
+
+  skip_if_not_installed("ordinal")
+  data(wine, package = "ordinal")
+  m1 <- suppressWarnings(ordinal::clm(rating ~ temp * contact + I(2 * as.numeric(contact)), data = wine))
+  m2 <- ordinal::clm(rating ~ temp * contact, data = wine)
+  out1 <- suppressWarnings(ggpredict(m1, "contact", verbose = FALSE))
+  out2 <- ggpredict(m2, "contact", verbose = FALSE)
+  expect_equal(vcov(out1), vcov(out2), tolerance = 1e-4, ignore_attr = TRUE)
+})
+
+
+test_that("standard errors use the contrasts and levels of the fitted model", {
+  set.seed(123)
+  n <- 300
+  contrast_data <- data.frame(
+    f = factor(sample(c("a", "b", "c"), n, replace = TRUE, prob = c(0.2, 0.5, 0.3))),
+    num = sample(c(1, 2, 7), n, replace = TRUE, prob = c(0.2, 0.5, 0.3)),
+    group = factor(rep_len(1:30, n))
+  )
+  contrast_data$y <- (contrast_data$f == "b") + rnorm(n)
+  contrast_data$count <- rpois(n, exp(0.2 + 0.3 * (contrast_data$f == "b"))) * rbinom(n, 1, 0.7)
+  contrast_data$prop <- stats::plogis(contrast_data$y / 2)
+
+  # default contrasts are only changed to fit the models
+  old_options <- options(contrasts = c("contr.sum", "contr.poly"))
+  on.exit(options(old_options))
+  fits <- list(lm = lm(y ~ f + factor(num), data = contrast_data))
+  if (requireNamespace("lme4", quietly = TRUE)) {
+    fits$lmer <- suppressMessages(lme4::lmer(y ~ f + factor(num) + (1 | group), data = contrast_data))
+  }
+  if (requireNamespace("glmmTMB", quietly = TRUE)) {
+    # predict() needs the contrasts in the call
+    fits$glmmTMB <- glmmTMB::glmmTMB(
+      count ~ f + factor(num),
+      data = contrast_data,
+      family = poisson(),
+      contrasts = list(f = "contr.sum", `factor(num)` = "contr.sum")
+    )
+  }
+  if (requireNamespace("nlme", quietly = TRUE)) {
+    fits$gls <- nlme::gls(y ~ f + factor(num), data = contrast_data)
+    # predict() needs all levels of terms like factor(num)
+    fits$lme <- nlme::lme(y ~ f, random = ~ 1 | group, data = contrast_data)
+  }
+  if (requireNamespace("betareg", quietly = TRUE)) {
+    fits$betareg <- betareg::betareg(prop ~ f + factor(num), data = contrast_data)
+  }
+  if (requireNamespace("pscl", quietly = TRUE)) {
+    fits$zeroinfl <- pscl::zeroinfl(count ~ f + factor(num) | 1, data = contrast_data)
+    fits$hurdle <- pscl::hurdle(count ~ f + factor(num) | 1, data = contrast_data)
+  }
+  if (requireNamespace("VGAM", quietly = TRUE)) {
+    fits$vglm <- VGAM::vglm(count ~ f + factor(num), data = contrast_data, family = VGAM::poissonff())
+  }
+  options(old_options)
+
+  # columns of the model matrix: intercept, contrasts for levels "c" and "b", contrasts for 2
+  sum_contrasts <- stats::contr.sum(3)
+  mm <- cbind(1, sum_contrasts[3:2, ], sum_contrasts[c(2, 2), ])
+  for (i in names(fits)) {
+    vcm <- insight::get_varcov(fits[[i]], component = "conditional")
+    expected <- mm[, seq_len(ncol(vcm))] %*% vcm %*% t(mm[, seq_len(ncol(vcm))])
+    out <- ggpredict(
+      fits[[i]],
+      "f [c,b]",
+      condition = if (i != "lme") c(num = 2),
+      vcov = if (i == "lm") vcm,
+      verbose = FALSE
+    )
+    expect_identical(as.character(out$x), c("c", "b"))
+    expect_equal(vcov(out), expected, tolerance = 1e-5, ignore_attr = TRUE, info = i)
+    # only confidence intervals are returned for "vglm"
+    if (i != "vglm") {
+      expect_equal(out$std.error, sqrt(diag(expected)), tolerance = 1e-5, ignore_attr = TRUE, info = i)
+    }
+  }
+
+  # models without saved contrasts
+  skip_if_not_installed("logistf")
+  contrast_data$ord <- factor(contrast_data$f, levels = c("c", "a", "b"), ordered = TRUE)
+  contrast_data$binary <- as.numeric(contrast_data$y > 0)
+  m <- logistf::logistf(binary ~ ord, data = contrast_data)
+  out <- ggpredict(m, "ord", verbose = FALSE)
+  mm <- cbind(1, stats::contr.poly(3))
+  expect_equal(vcov(out), mm %*% vcov(m) %*% t(mm), tolerance = 1e-5, ignore_attr = TRUE)
+})
+
+
+test_that("standard errors use the basis of terms like scale() and poly()", {
+  set.seed(123)
+  n <- 300
+  basis_data <- data.frame(z = rnorm(n), w = rnorm(n), offs = runif(n, 1, 3))
+  basis_data$x <- 5 + basis_data$z + rnorm(n)
+  basis_data$y <- 0.3 * basis_data$x + basis_data$w + rnorm(n)
+  basis_data$count <- rpois(n, exp(0.1 * basis_data$x))
+  xz <- stats::poly(basis_data$x, 2)
+
+  skip_if_not_installed("pscl")
+  basis_data$zero <- basis_data$count * rbinom(n, 1, 0.7)
+  m <- pscl::hurdle(zero ~ 0 + poly(x, 2) * z + offset(log(offs)) | 1, data = basis_data)
+  out <- ggpredict(m, "x [4,6]", condition = c(z = 1), verbose = FALSE)
+  mm <- cbind(stats::predict(xz, c(4, 6)), 1, stats::predict(xz, c(4, 6)))
+  vcm <- vcov(m, model = "count")
+  expect_equal(out$std.error, sqrt(rowSums((mm %*% vcm) * mm)), tolerance = 1e-5, ignore_attr = TRUE)
+
+  skip_if_not_installed("VGAM")
+  m <- VGAM::vgam(count ~ scale(x), data = basis_data, family = VGAM::poissonff())
+  out <- suppressWarnings(ggpredict(m, "x [4,6]", verbose = FALSE))
+  reference <- glm(count ~ scale(x), data = basis_data, family = poisson())
+  expected <- stats::predict(reference, data.frame(x = c(4, 6)), se.fit = TRUE)$se.fit
+  expect_equal(out$std.error, expected, tolerance = 1e-4, ignore_attr = TRUE)
+
+  skip_if_not_installed("ivreg")
+  m <- ivreg::ivreg(y ~ w + scale(x) | z + scale(x), data = basis_data)
+  out <- ggpredict(m, "x [4,6]", verbose = FALSE)
+  mm <- cbind(1, mean(basis_data$w), (c(4, 6) - mean(basis_data$x)) / stats::sd(basis_data$x))
+  expect_equal(out$std.error, sqrt(rowSums((mm %*% vcov(m)) * mm)), tolerance = 1e-5, ignore_attr = TRUE)
+})
+
+
 skip_if_not_installed("marginaleffects")
 
 test_that("ggaverage, CI based on robust SE", {

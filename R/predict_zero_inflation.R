@@ -321,11 +321,12 @@
 
 
 
+# Levels of the model data for the factors in the data grid. Models drop unused levels.
 .restore_factor_levels <- function(newdata, model_frame) {
   for (i in intersect(colnames(newdata), colnames(model_frame))) {
     # `model.matrix()` converts character vectors into factors
     if (is.factor(model_frame[[i]]) || is.character(model_frame[[i]])) {
-      model_levels <- levels(as.factor(model_frame[[i]]))
+      model_levels <- levels(droplevels(as.factor(model_frame[[i]])))
       grid_levels <- levels(as.factor(newdata[[i]]))
       # restore if levels are missing or in a different order than in the model
       if (all(grid_levels %in% model_levels) && !identical(grid_levels, model_levels)) {
@@ -344,7 +345,11 @@
 .restore_ordered_factors <- function(newdata, model_frame) {
   for (i in intersect(colnames(newdata), colnames(model_frame))) {
     if (is.ordered(model_frame[[i]]) && !is.ordered(newdata[[i]])) {
-      newdata[[i]] <- factor(as.character(newdata[[i]]), levels = levels(model_frame[[i]]), ordered = TRUE)
+      newdata[[i]] <- factor(
+        as.character(newdata[[i]]),
+        levels = levels(droplevels(model_frame[[i]])),
+        ordered = TRUE
+      )
     }
   }
   newdata

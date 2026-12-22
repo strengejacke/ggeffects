@@ -287,3 +287,24 @@ test_that("ggpredict, zeroinfl, standard errors with character predictor held co
   V <- stats::vcov(m)[count_coef, count_coef]
   expect_equal(out$std.error, sqrt(rowSums((X %*% V) * X)), tolerance = 1e-6, ignore_attr = TRUE)
 })
+
+test_that("pscl, standard errors use the basis of poly(), ns() and scale() from the model data", {
+  set.seed(123)
+  d <- data.frame(x = rnorm(300), z = rnorm(300), exposure = runif(300, 1, 4))
+  d$count <- rpois(300, exp(0.5 + 0.3 * d$x)) * rbinom(300, 1, 0.8)
+  for (term in c("poly(x, 2)", "splines::ns(x, 3)", "scale(x)", "poly(x, 2) + offset(log(exposure))")) {
+    f <- stats::as.formula(paste("count ~ z +", term, "| 1"))
+    for (fit in list(pscl::zeroinfl, pscl::hurdle)) {
+      model <- fit(f, data = d)
+      out <- ggpredict(model, "x [0,1]", verbose = FALSE)
+      mf <- stats::model.frame(
+        stats::delete.response(model$terms$full),
+        data.frame(x = 0:1, z = mean(d$z), exposure = 1)
+      )
+      X <- stats::model.matrix(stats::delete.response(model$terms$count), mf)
+      count_model <- startsWith(colnames(vcov(model)), "count_")
+      V <- vcov(model)[count_model, count_model]
+      expect_equal(out$std.error, sqrt(rowSums((X %*% V) * X)), tolerance = 1e-6, ignore_attr = TRUE)
+    }
+  }
+})

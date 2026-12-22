@@ -126,7 +126,10 @@
     vcov_args,
     terms,
     full.vcov = FALSE,
-    verbose = verbose
+    constant_values = lapply(
+      Filter(function(i) .n_distinct(i) == 1, prediction_data),
+      function(i) as.character(i[1])
+    )
   ))
 
   pr_int <- FALSE

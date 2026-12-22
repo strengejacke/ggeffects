@@ -41,9 +41,38 @@
   there was more than one focal term, for *glm*, *brglm*, *bayesglm*, *glmRob*,
   *speedglm*, *svyglm.nb* and *averaging* models.
 
+* Standard errors from the variance-covariance matrix always referred to the
+  first level of factors that were held constant, also when `condition` or
+  `margin = "mean_mode"` selected another level. Standard errors for models with
+  ordered factors, with contrasts that were set in the call to the model, with
+  `factor()` in the formula, or with a predictor that is also a grouping
+  variable were wrong as well. This affected the same models and functions, and
+  standard errors of *betareg*, *geeglm*, *gamlss*, *vgam* and *hurdle* models.
+
+* Standard errors of *fixest* models with instrumental variables ignored the
+  endogenous variable, and were missing when it was the focal term. Models with
+  `i()`, `poly()` or `scale()` had wrong or no confidence intervals. The default
+  intervals also depend on the version of *fixest*. Since *fixest* 0.13.0, the
+  default variance-covariance matrix of the models is IID instead of clustered,
+  and `ggpredict()` uses the matrix of the model (#670).
+
+* `vcov()` for predictions returned too few rows and columns when a grouping
+  variable of a mixed model was a focal term. The rows did not match the
+  predictions when `terms` listed the values of the third or fourth focal term
+  in descending order (like `"x [3, 1]"`). The matrix now has one row and one
+  column for each combination of the focal terms, in the order of the
+  predictions.
+
+* `ggpredict()` returned no confidence intervals when `vcov` was a matrix and the
+  model had aliased coefficients.
+
+* Removed the message that confidence intervals may be inaccurate when a term
+  with `scale()` is held constant. These standard errors are now correct.
+
 * Standard errors of *zeroinfl* and *hurdle* models were zero or missing when a
   character predictor was held constant, or when the count model had an offset
-  and an interaction term.
+  and an interaction term. They were wrong or missing when the count model used
+  `poly()`, `ns()`, `scale()` or similar functions.
 
 * `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
   no longer fails with "logical subscript too long" when testing categorical
