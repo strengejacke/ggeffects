@@ -48,7 +48,7 @@ get_predictions.ols <- function(model,
 
   } else {
     # copy predictions
-    data_grid$predicted <- as.vector(prdat$linear.predictors)
+    data_grid$predicted <- as.vector(prdat)
 
     # no CI
     data_grid$conf.low <- NA

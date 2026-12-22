@@ -20,13 +20,14 @@ get_predictions.rq <- function(model,
     ci <- "none"
   }
 
-  prdat <- stats::predict(
+  # without intervals, `predict()` returns a vector
+  prdat <- as.matrix(stats::predict(
     model,
     newdata = data_grid,
     interval = ci,
     level = ci_level,
     ...
-  )
+  ))
 
   # get predicted values, on link-scale
   data_grid$predicted <- prdat[, 1]

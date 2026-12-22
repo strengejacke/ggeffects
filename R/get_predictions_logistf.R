@@ -17,9 +17,13 @@ get_predictions.logistf <- function(model,
   # does user want standard errors?
   se <- !is.null(ci_level) && !is.na(ci_level)
 
+  # `predict()` fails if a factor that is held constant has only one level, and it
+  # uses the wrong contrasts if ordered factors are not ordered in the data grid
+  model_data <- .restore_as_factor(.get_model_data(model), model$model)
+
   prdat <- stats::predict(
     model,
-    newdata = data_grid,
+    newdata = .restore_ordered_factors(.restore_factor_levels(data_grid, model_data), model_data),
     type = "link",
     se.fit = se,
     ...
@@ -33,10 +37,10 @@ get_predictions.logistf <- function(model,
   }
 
   # get predicted values, on link-scale
-  data_grid$predicted <- prdat$fit
+  data_grid$predicted <- if (se) prdat$fit else as.vector(prdat)
 
   # did user request standard errors? if yes, compute CI
-  if (se && !is.null(prdat$se.fit)) {
+  if (se) {
     tcrit <- stats::qnorm(ci)
     data_grid$conf.low <- link_inverse(data_grid$predicted - tcrit * prdat$se.fit)
     data_grid$conf.high <- link_inverse(data_grid$predicted + tcrit * prdat$se.fit)

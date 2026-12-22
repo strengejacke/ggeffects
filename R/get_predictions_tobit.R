@@ -46,15 +46,7 @@ get_predictions.tobit <- function(model,
 
   # we need to shape data into long-format when type = "quantile",
   # but only when it's a matrix. Determine number of columns now
-  if (is.matrix(prdat) || (!is.null(prdat$fit) && is.matrix(prdat$fit))) {
-    if (is.null(prdat$fit)) {
-      n_columns <- ncol(prdat)
-    } else {
-      n_columns <- ncol(prdat$fit)
-    }
-  } else {
-    n_columns <- 1
-  }
+  n_columns <- NCOL(if (se) prdat$fit else prdat)
 
   # reshape here if we have more than one column (i.e. a matrix)
   if (type %in% c("quantile", "uquantile") && n_columns > 1) {

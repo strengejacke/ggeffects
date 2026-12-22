@@ -45,14 +45,21 @@
     }
   }
 
-  # check for logical variables, might not work
-  logicals <- vapply(model_frame, is.logical, logical(1))
-  if (any(logicals)) {
+  # check for logical predictors, might not work. The response, the status variable
+  # of survival models, or variables that are not used in the model can be logical.
+  logicals <- colnames(model_frame)[vapply(model_frame, is.logical, logical(1))]
+  if (length(logicals)) {
+    logicals <- intersect(
+      logicals,
+      insight::find_predictors(model, effects = "all", component = "all", flatten = TRUE, verbose = FALSE)
+    )
+  }
+  if (length(logicals)) {
     insight::format_error(
       "Variables of type `logical` do not work, please coerce to factor and fit the model again.",
       paste0(
-        "The following variables in are of type logical: ",
-        toString(paste0("`", colnames(model_frame)[logicals], "`"))
+        "The following variables are of type logical: ",
+        toString(paste0("`", logicals, "`"))
       )
     )
   }

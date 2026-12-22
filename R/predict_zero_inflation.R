@@ -319,13 +319,23 @@
   for (i in intersect(colnames(newdata), colnames(model_frame))) {
     # `model.matrix()` converts character vectors into factors
     if (is.factor(model_frame[[i]]) || is.character(model_frame[[i]])) {
-      model_levels <- levels(as.factor(model_frame[[i]]))
-      if (nlevels(as.factor(newdata[[i]])) < length(model_levels)) {
+      model_levels <- levels(droplevels(as.factor(model_frame[[i]])))
+      grid_levels <- levels(as.factor(newdata[[i]]))
+      # contrasts that were assigned to the variable, not to the model
+      contrast_matrix <- attr(model_frame[[i]], "contrasts")
+      # restore if levels are missing or in a different order than in the model
+      if (
+        all(grid_levels %in% model_levels) &&
+          (!identical(grid_levels, model_levels) || !is.null(contrast_matrix))
+      ) {
         newdata[[i]] <- factor(
           as.character(newdata[[i]]),
           levels = model_levels,
           ordered = is.ordered(model_frame[[i]])
         )
+        if (length(model_levels) == nlevels(model_frame[[i]])) {
+          attr(newdata[[i]], "contrasts") <- contrast_matrix
+        }
       }
     }
   }
@@ -459,4 +469,15 @@
     warning = function(x) NULL,
     finally = function(x) NULL
   )
+}
+
+
+# `insight::get_data()` returns numeric vectors for variables in `as.factor()` if the
+# levels are numbers. The levels of character vectors have another order, however:
+# "1", "10", "2". Thus, use the factors of the original model frame.
+.restore_as_factor <- function(model_data, model_frame) {
+  for (i in grep("^as\\.factor\\(", colnames(model_frame), value = TRUE)) {
+    model_data[[insight::clean_names(i)]] <- model_frame[[i]]
+  }
+  model_data
 }
