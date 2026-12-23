@@ -68,12 +68,16 @@
 # intervals for type = "zero_inflated" are based on quantiles of simulated draws from a
 # multivariate normal distribution (see also _Brooks et al. 2017, pp.391-392_ for details).
 .simulate_zi_predictions <- function(model, newdata, nsim = 1000, vcov = NULL, vcov_args = NULL) {
+  if (!inherits(model, c("glmmTMB", "MixMod"))) {
+    # Warnings are no failures. They can come from the function in `vcov`, or from `coef()`
+    # for "pscl" models, which uses a deprecated argument in R 4.7.
+    return(tryCatch(
+      .simulate_predictions_pscl(model, newdata, nsim, vcov, vcov_args),
+      error = function(x) x
+    ))
+  }
   tryCatch(
-    if (inherits(model, c("glmmTMB", "MixMod"))) {
-      .simulate_predictions_zi_mixed(model, newdata, nsim)
-    } else {
-      .simulate_predictions_pscl(model, newdata, nsim, vcov, vcov_args)
-    },
+    .simulate_predictions_zi_mixed(model, newdata, nsim),
     error = function(x) x,
     warning = function(x) x
   )

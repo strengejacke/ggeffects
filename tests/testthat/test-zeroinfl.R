@@ -404,6 +404,19 @@ test_that("pscl, intervals consider contrasts, offsets, theta and `vcov`", {
   set.seed(123)
   out2 <- ggpredict(m, "x [0,1]", type = "zero_inflated", vcov = function(x) 4 * vcov(x))
   expect_equal(out2$std.error / out1$std.error, c(2, 2), tolerance = 0.05)
+  # warnings are no failures
+  vcov_warning <- function(x) {
+    warning("deprecated argument", call. = FALSE)
+    vcov(x)
+  }
+  set.seed(123)
+  expect_warning(
+    {
+      out2 <- ggpredict(m, "x [0,1]", type = "zero_inflated", vcov = vcov_warning)
+    },
+    regex = "deprecated"
+  )
+  expect_equal(out2$conf.high, out1$conf.high, tolerance = 1e-6)
 
   # predictions do not depend on the order of the focal values
   out <- ggpredict(m, "x [1,0]", type = "zero_inflated")
