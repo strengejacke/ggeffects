@@ -319,8 +319,8 @@ test_that("test_predictions, engine ggeffects, standard errors include covarianc
   contrast_se <- function(m, newdata, derivative, v = vcov(m)) {
     X <- model.matrix(~ x * f + z, newdata)
     gradient <- derivative(drop(X %*% coef(m))) * X
-    pairs <- utils::combn(nrow(newdata), 2)
-    differences <- gradient[pairs[1, ], ] - gradient[pairs[2, ], ]
+    index <- utils::combn(nrow(newdata), 2)
+    differences <- gradient[index[1, ], ] - gradient[index[2, ], ]
     unname(sqrt(diag(differences %*% v %*% t(differences))))
   }
   newdata <- expand.grid(x = c(-1, 1), f = c("a", "b", "c"), z = mean(contrast_data$z))
@@ -422,16 +422,47 @@ test_that("test_predictions, engine ggeffects, robust variances of zero", {
   pairs_of_levels <- utils::combn(6, 2)
   grid <- cbind(1, rbind(0, diag(5)))
   contrasts <- grid[pairs_of_levels[1, ], ] - grid[pairs_of_levels[2, ], ]
+  # the first four levels have one observation. The difference between two of these
+  # levels has no robust variance
+  no_variance <- pairs_of_levels[2, ] < 5
+  robust_se <- function(model, ...) {
+    out <- suppressWarnings(test_predictions(ggpredict(model, ...), engine = "ggeffects", vcov = "HC1"))
+    as.vector(attributes(out)$standard_error)
+  }
   for (i in 1:5) {
-    # the first four levels have one observation. The difference between two of these
-    # levels has no robust variance
     set.seed(i)
     single_data <- data.frame(level = factor(c(1:4, rep(5:6, c(3, 8)))), y = rnorm(15, 100, 30))
-    m <- lm(y ~ level, data = single_data)
-    variance <- rowSums((contrasts %*% sandwich::vcovHC(m, type = "HC1")) * contrasts)
-    no_variance <- pairs_of_levels[2, ] < 5
-    expected <- ifelse(no_variance, NA, sqrt(abs(variance)))
-    out <- suppressWarnings(test_predictions(ggpredict(m, "level"), engine = "ggeffects", vcov = "HC1"))
-    expect_equal(attributes(out)$standard_error, expected, tolerance = 1e-5, ignore_attr = TRUE)
+    m1 <- lm(y ~ level, data = single_data)
+    variance <- rowSums((contrasts %*% sandwich::vcovHC(m1, type = "HC1")) * contrasts)
+    expect_equal(robust_se(m1, "level"), ifelse(no_variance, NA, sqrt(abs(variance))), tolerance = 1e-5)
+    expect_true(all(is.na(robust_se(m1, "level [1:4]"))))
+
+    # rounding errors are larger if a covariate is far from zero
+    single_data$year <- c(rep(2008, 4), sample(2000:2016, 11, replace = TRUE))
+    single_data$year0 <- single_data$year - 2008
+    m2 <- lm(y ~ level + year, data = single_data)
+    m3 <- lm(y ~ level + year0, data = single_data)
+    variance <- rowSums((contrasts %*% sandwich::vcovHC(m3, type = "HC1")[1:6, 1:6]) * contrasts)
+    out <- robust_se(m2, "level", condition = c(year = 2008))
+    expect_equal(out[!no_variance], sqrt(variance[!no_variance]), tolerance = 1e-5)
   }
+  # "HC3" is not defined for these levels
+  expect_message(
+    {
+      out <- suppressWarnings(test_predictions(ggpredict(m1, "level"), engine = "ggeffects", vcov = "HC3"))
+    },
+    regex = "Could not compute standard errors"
+  )
+  expect_true(all(is.na(attributes(out)$standard_error)))
+})
+
+
+test_that("test_predictions, engine ggeffects, ggeffect() objects", {
+  skip_if_not_installed("effects")
+  data(mtcars)
+  m <- glm(am ~ wt, data = mtcars, family = binomial())
+  out <- test_predictions(ggeffect(m, "wt [2,3,4]"), engine = "ggeffects")
+  expected <- test_predictions(ggpredict(m, "wt [2,3,4]"), engine = "ggeffects")
+  expect_equal(out$Contrast, expected$Contrast, tolerance = 1e-5)
+  expect_equal(attributes(out)$standard_error, attributes(expected)$standard_error, tolerance = 1e-5)
 })

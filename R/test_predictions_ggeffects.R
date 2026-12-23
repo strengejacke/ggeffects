@@ -24,6 +24,10 @@
   type <- attributes(object)$type
   margin <- attributes(object)$margin
   dof <- attributes(object)$df
+  # `ggeffect()` objects have no type
+  if (is.null(type) || is.na(type)) {
+    type <- "response"
+  }
   condition <- attributes(object)$condition
   back_transform <- isTRUE(attributes(object)$back_transform)
   untransformed_predictions <- attributes(object)$untransformed_predictions
@@ -47,7 +51,7 @@
   if (test == "contrast") {
     covariances <- .covariances_of_predictions(object)
   } else {
-    covariances <- .covariances_of_predictions(object, ...)
+    covariances <- .covariances_of_predictions(object, ..., verbose = verbose)
   }
 
   # we now need to get the model object
@@ -392,8 +396,8 @@
       colnames(result) <- focal_terms
       # we then add the contrast and the standard error
       result$Contrast <- predicted1 - predicted2
-      weights <- pos_1a - pos_1b - pos_2a + pos_2b
-      result$std.error <- .contrast_std_error(weights, predictions$std.error, correlation)
+      contrast_weights <- pos_1a - pos_1b - pos_2a + pos_2b
+      result$std.error <- .contrast_std_error(contrast_weights, predictions$std.error, correlation)
       result
     }))
   }))
@@ -422,7 +426,7 @@
 
 # Correlations of the predictions. The delta method does not change correlations,
 # so they are the same for predictions on the link scale and the response scale.
-.covariances_of_predictions <- function(object, vcov = NULL, vcov_args = NULL, ...) {
+.covariances_of_predictions <- function(object, vcov = NULL, vcov_args = NULL, verbose = TRUE, ...) {
   # `vcov()` returns the covariance matrix of the linear predictor for the population
   # level of the conditional component. It does not include the covariances between
   # levels of random effects, or the zero-inflation component ("zero_inflated", "zi_prob")
@@ -434,21 +438,12 @@
     fixed_effects <- insight::find_predictors(model, effects = "fixed", component = "conditional", flatten = TRUE)
     random_effects <- setdiff(random_effects, fixed_effects)
   }
-  if (any(.clean_terms(attributes(object)$original.terms) %in% random_effects) || isTRUE(grepl("^z", type))) {
+  is_zero_inflation <- isTRUE(startsWith(as.character(type), "z"))
+  if (is_zero_inflation || any(.clean_terms(attributes(object)$original.terms) %in% random_effects)) {
     return(NULL)
   }
 
-  get_covariances <- function(vcov = NULL, ...) {
-    out <- .safe(stats::vcov(object, vcov = vcov, ..., verbose = FALSE))
-    # robust variances are zero for factor levels with one observation. Due to rounding,
-    # these are small positive or negative values
-    if (!is.null(out) && !is.null(vcov)) {
-      is_zero <- which(abs(diag(out)) < 1e-12 * max(diag(out)))
-      out[is_zero, ] <- 0
-      out[, is_zero] <- 0
-    }
-    out
-  }
+  get_covariances <- function(...) .safe(stats::vcov(object, ..., verbose = FALSE))
   object_vcov <- attributes(object)$vcov
   covariances <- get_covariances(vcov = object_vcov)
   # predictions with other standard errors, such as marginal means, are not described
@@ -460,25 +455,39 @@
   }
   tolerance <- if (inherits(model, "glmerMod")) 0.1 else 1e-3
   difference <- abs(sqrt(diag(covariances)) - std_error)
-  if (!isTRUE(all(difference <= tolerance * std_error + 1e-6 * max(std_error)))) {
+  if (!isTRUE(all(difference <= tolerance * std_error + 1e-8 * max(std_error)))) {
     return(NULL)
   }
 
   # did the user request another covariance matrix for predictions or contrasts?
   model_covariances <- if (is.null(object_vcov)) covariances else get_covariances()
-  if (!is.null(vcov)) {
-    covariances <- get_covariances(vcov = vcov, vcov_args = vcov_args)
-  }
-  if (is.null(covariances) || is.null(model_covariances)) {
+  if (is.null(model_covariances)) {
     return(NULL)
   }
+  if (!is.null(vcov)) {
+    covariances <- get_covariances(vcov = vcov, vcov_args = vcov_args)
+    # e.g. "HC3" is not defined for factor levels with one observation
+    if (is.null(covariances)) {
+      if (verbose) {
+        insight::format_alert("Could not compute standard errors for the covariance matrix in argument `vcov`.")
+      }
+      covariances <- NA * model_covariances
+    }
+  }
 
-  se <- sqrt(diag(covariances))
-  se_ratio <- se / sqrt(diag(model_covariances))
+  variances <- diag(covariances)
+  model_variances <- diag(model_covariances)
+  # robust variances are zero for factor levels with one observation. Due to rounding,
+  # these are small positive or negative values
+  variances[which(variances < 1e-12 * model_variances)] <- 0
+  se <- sqrt(variances)
+  se_ratio <- se / sqrt(model_variances)
   correlation <- covariances / outer(se, se)
   # standard errors can be zero, e.g. at the origin of models without intercept
-  se_ratio[!is.finite(se_ratio)] <- 1
-  correlation[!is.finite(correlation)] <- 0
+  is_zero <- which(se == 0)
+  se_ratio[which(model_variances == 0)] <- 1
+  correlation[is_zero, ] <- 0
+  correlation[, is_zero] <- 0
   list(correlation = correlation, std_error = se, se_ratio = se_ratio)
 }
 
