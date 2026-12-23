@@ -117,9 +117,10 @@
   were too low when the lower limit was cut at zero. Standard errors are now
   based on the same quantiles of the simulated predictions as the limits.
 
-* Prediction intervals for `type = "zero_inflated"` added the residual standard
-  deviation to the limits of the confidence intervals, so they were too wide.
-  They now combine the variances.
+* Prediction intervals for `type = "zero_inflated"` of `glmmTMB` models, and of
+  `MixMod` models in `ggemmeans()`, added the residual standard deviation to the
+  limits of the confidence intervals, so they were too wide. They now combine
+  the variances.
 
 * `ggemmeans()` returns `NULL` with a message when no marginal mean is estimable.
   The printed predictions were group numbers.

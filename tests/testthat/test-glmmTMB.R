@@ -517,8 +517,8 @@ test_that("ggpredict, glmmTMB", {
     interval = "prediction"
   )
   expect_equal(out$predicted, c(0.7024, 0.98046, 1.17279), tolerance = 1e-4)
-  # variances of the expected value and of the residuals are added on the log scale
-  expect_equal(out$conf.high, c(1.96656, 2.70789, 2.91729), tolerance = 1e-4)
+  # uncertainty of the expected value and of the residuals is combined on the log scale
+  expect_equal(out$conf.high, c(1.817, 2.518, 2.8387), tolerance = 1e-3)
   expect_equal(
     out$predicted,
     predict(m9, newdata = d, re.form = NA, type = "response"),
@@ -1068,7 +1068,15 @@ test_that("zero-inflated prediction intervals, confidence limit below zero", {
   expect_no_warning(
     out <- ggpredict(m, "x [0,0.5,1]", type = "zero_inflated", interval = "prediction")
   )
-  expect_true(all(out$conf.low > 0 & out$conf.low < out$predicted & out$conf.high > out$predicted))
+  expect_true(all(out$conf.low >= 0 & out$conf.low < out$predicted & out$conf.high > out$predicted))
+
+  # imprecise prediction, with a standard error that exceeds the prediction
+  m <- glmmTMB::glmmTMB(y ~ x, ziformula = ~1, family = glmmTMB::ziGamma("log"), data = zi_small)
+  out <- data.frame(predicted = 0.05, conf.low = 0, conf.high = 0.35, std.error = 0.16)
+  pi <- .add_residual_variance(out, m, tcrit = 1.96)
+  expect_equal(pi$conf.low, 0, tolerance = 1e-10)
+  distance <- sqrt(log(0.35 / 0.05)^2 + 1.96^2 * insight::get_sigma(m)^2)
+  expect_equal(pi$conf.high, 0.05 * exp(distance), tolerance = 1e-6)
 })
 
 test_that("zero-inflated prediction intervals, inverse and square root link", {
@@ -1086,10 +1094,12 @@ test_that("zero-inflated prediction intervals, inverse and square root link", {
       set.seed(123)
       out2 <- fun(m, "x [0,0.5,1]", type = "zero_inflated", interval = "prediction")
       # variances are added on the log scale
-      std_error <- sqrt((out1$std.error / out1$predicted)^2 + insight::get_sigma(m)^2)
+      residual_variance <- insight::get_sigma(m)^2
+      std_error <- sqrt((out1$std.error / out1$predicted)^2 + residual_variance)
       expect_equal(out2$std.error, out1$predicted * std_error, tolerance = 1e-3, ignore_attr = TRUE)
-      expect_equal(out2$conf.low, out1$predicted * exp(-qnorm(0.975) * std_error), tolerance = 1e-3)
-      expect_equal(out2$conf.high, out1$predicted * exp(qnorm(0.975) * std_error), tolerance = 1e-3)
+      distance <- function(limit) sqrt(log(limit / out1$predicted)^2 + qnorm(0.975)^2 * residual_variance)
+      expect_equal(out2$conf.low, out1$predicted * exp(-distance(out1$conf.low)), tolerance = 1e-3)
+      expect_equal(out2$conf.high, out1$predicted * exp(distance(out1$conf.high)), tolerance = 1e-3)
     }
   }
 })

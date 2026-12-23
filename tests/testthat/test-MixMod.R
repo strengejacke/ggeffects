@@ -266,3 +266,28 @@ test_that("ggemmeans, zero-inflated, components with different predictors", {
   grid <- data.frame(x = 0:1, o = grid$o[c(3, 3)])
   expect_equal(out$predicted, predict(m, newdata = grid, type = "mean_subject"), tolerance = 1e-4, ignore_attr = TRUE)
 })
+
+test_that("ggemmeans, prediction intervals for hurdle.lognormal()", {
+  skip_if_not_installed("emmeans")
+  set.seed(123)
+  hurdle_data <- data.frame(id = gl(40, 6), x = runif(240))
+  effects <- rnorm(40, 0, 0.3)[hurdle_data$id]
+  # the logarithm of the positive values has a residual standard deviation of 0.5
+  hurdle_data$y <- exp(0.5 * hurdle_data$x + effects + rnorm(240, 0, 0.5)) * rbinom(240, 1, 0.8)
+  m <- GLMMadaptive::mixed_model(
+    y ~ x,
+    random = ~ 1 | id,
+    zi_fixed = ~1,
+    data = hurdle_data,
+    family = GLMMadaptive::hurdle.lognormal(),
+    n_phis = 1
+  )
+  set.seed(123)
+  out1 <- ggemmeans(m, "x [0,1]", type = "zero_inflated", verbose = FALSE)
+  set.seed(123)
+  out2 <- ggemmeans(m, "x [0,1]", type = "zero_inflated", interval = "prediction", verbose = FALSE)
+  # the residuals are on the log scale
+  distance <- sqrt(log(out1$conf.high / out1$predicted)^2 + (qnorm(0.975) * exp(m$phis))^2)
+  expect_equal(out2$conf.high, out1$predicted * exp(distance), tolerance = 1e-3)
+  expect_true(all(out2$conf.low > 0))
+})

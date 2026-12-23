@@ -24,10 +24,12 @@
 }
 
 
-# Prediction intervals combine the variances of the expected value and of the residuals, on
+# Prediction intervals combine the uncertainty of the expected value and of the residuals, on
 # the scale of the linear predictor
 .add_residual_variance <- function(prediction_data, model, tcrit) {
-  residual_variance <- .get_residual_variance(model)
+  # the link of hurdle.lognormal() is "identity", but its residuals are on the log scale
+  log_residuals <- inherits(model, "MixMod") && identical(model$family$family, "hurdle log-normal")
+  residual_variance <- if (log_residuals) exp(model$phis)^2 else .get_residual_variance(model)
   if (is.null(residual_variance)) {
     return(prediction_data)
   }
@@ -37,22 +39,24 @@
   # residual standard deviation of Gamma models is the coefficient of variation, which
   # approximates the standard deviation of the logarithm of the response.
   link_name <- insight::model_info(model, verbose = FALSE)$link_function
-  if (isTRUE(link_name %in% c("inverse", "sqrt", "1/mu^2"))) {
-    link <- log
+  if (log_residuals || isTRUE(link_name %in% c("inverse", "sqrt", "1/mu^2"))) {
+    link <- function(x) log(pmax(x, 0))
     link_inverse <- exp
   }
 
-  # Simulated standard errors are on the response scale. Convert them with the delta method
-  # before the variances are added on the link scale.
+  # The distances between the prediction and its confidence limits differ for the lower and the
+  # upper limit, especially if the lower limit is zero. A linear approximation based on the
+  # standard error would not cover this.
   eta <- link(prediction_data$predicted)
+  distance_low <- eta - link(prediction_data$conf.low)
+  distance_high <- link(prediction_data$conf.high) - eta
+  prediction_data$conf.low <- link_inverse(eta - sqrt(distance_low^2 + tcrit^2 * residual_variance))
+  prediction_data$conf.high <- link_inverse(eta + sqrt(distance_high^2 + tcrit^2 * residual_variance))
+
+  # all standard errors of zero-inflated predictions are on the response scale
   h <- 1e-6 * pmax(1, abs(eta))
   slope <- (link_inverse(eta + h) - link_inverse(eta - h)) / (2 * h)
-  std_error <- sqrt((prediction_data$std.error / slope)^2 + residual_variance)
-
-  prediction_data$conf.low <- link_inverse(eta - tcrit * std_error)
-  prediction_data$conf.high <- link_inverse(eta + tcrit * std_error)
-  # all standard errors of zero-inflated predictions are on the response scale
-  prediction_data$std.error <- std_error * abs(slope)
+  prediction_data$std.error <- sqrt(prediction_data$std.error^2 + slope^2 * residual_variance)
 
   prediction_data
 }
