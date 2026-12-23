@@ -57,7 +57,9 @@ A data frame that contains
 
 Note that predictions and confidence intervals should already be transformed
 to the \emph{response} scale (e.g., by using \code{insight::link_inverse()}). The
-\emph{standard errors} are always on the link scale (not transformed).
+\emph{standard errors} are expected to be on the link scale (not transformed). If
+they are on the response scale, set the attribute \code{"standard_error_scale"} to
+\code{"response"}.
 
 If values are not available (for example, confidence intervals), set their
 value to \code{NA}.

@@ -177,6 +177,7 @@ ggemmeans <- function(
     )
     term_pos <- which(colnames(preds$x2) == "emmean")
     prediction_data <- cbind(preds$x2[1:(term_pos - 1)], prediction_data)
+    attr(prediction_data, "standard_error_scale") <- "link"
     pmode <- .get_prediction_mode_argument(
       model,
       model_info,
@@ -238,6 +239,7 @@ ggemmeans <- function(
       prediction_data$predicted <- exp(prediction_data$predicted)
       prediction_data$conf.low <- exp(prediction_data$conf.low)
       prediction_data$conf.high <- exp(prediction_data$conf.high)
+      attr(prediction_data, "standard_error_scale") <- "link"
     }
   }
 
@@ -281,6 +283,7 @@ ggemmeans <- function(
     prediction_data$predicted <- linv(prediction_data$predicted)
     prediction_data$conf.low <- linv(prediction_data$conf.low)
     prediction_data$conf.high <- linv(prediction_data$conf.high)
+    attr(prediction_data, "standard_error_scale") <- "link"
   }
 
   result <- .post_processing_predictions(
@@ -318,6 +321,7 @@ ggemmeans <- function(
       pmode,
       rescale = additional_dot_args[["rescale", exact = TRUE]]
     ),
+    standard_error_scale = attr(prediction_data, "standard_error_scale", exact = TRUE),
     verbose = verbose
   )
 }

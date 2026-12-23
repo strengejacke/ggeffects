@@ -138,7 +138,9 @@
 #'
 #' Note that predictions and confidence intervals should already be transformed
 #' to the _response_ scale (e.g., by using `insight::link_inverse()`). The
-#' *standard errors* are always on the link scale (not transformed).
+#' *standard errors* are expected to be on the link scale (not transformed). If
+#' they are on the response scale, set the attribute `"standard_error_scale"` to
+#' `"response"`.
 #'
 #' If values are not available (for example, confidence intervals), set their
 #' value to `NA`.

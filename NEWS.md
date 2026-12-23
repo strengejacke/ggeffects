@@ -51,6 +51,39 @@
 
 * Fixed issue with wrong calculation of degrees of freedom when pooling predictions.
 
+* `pool_predictions()` treated all standard errors as link-scale standard errors.
+  Pooled confidence intervals were wrong for standard errors on the response
+  scale. Examples are averaged predictions (`margin = "empirical"`),
+  `type = "zero_inflated"`, `ggpredict()` for *clmm* models, and `ggemmeans()`
+  for *betareg*, *clm*, *clmm*, *polr*, *multinom*, *zeroinfl* and *hurdle*
+  models.
+
+* `pool_predictions()` pools zero-inflation probabilities on the logit scale, and
+  does not transform predictions on the latent or link-scale. It used the link
+  function of the (conditional) model for these predictions. It failed for hazard
+  ratios of *coxph* models above 1, and with recent versions of *insight* for
+  *multinom* models with more than two response levels.
+
+* `ggemmeans(interval = "prediction")` added the residual standard deviation to
+  the limits of the confidence intervals, so prediction intervals were too wide.
+  It now combines the variances and uses the link function of the model.
+  `ggemmeans()` ignored `interval = "prediction"` for *lme* and *gls* models. For
+  the probabilities of response levels, e.g. of *clm* models, it now returns
+  confidence intervals.
+
+* `ggemmeans()` for *multinom* models used standard errors of probabilities on
+  the logit scale, so confidence intervals were too narrow. With recent versions
+  of *insight*, it failed for models with more than two response levels.
+
+* `ggpredict()` for *coxph* models with `vcov` or `interval = "prediction"`
+  computed standard errors for another reference than the predictions, so
+  intervals were far too wide. With `vcov`, standard errors on the log scale were
+  added to the hazard ratios. There are no prediction intervals for hazard
+  ratios, so `interval = "prediction"` returns confidence intervals. Offsets were
+  ignored if `ci_level = NA`.
+
+* `ggemmeans()` failed for *betareg* models with a response like `I(y / 100)`.
+
 * Preserve prediction rows when checking labels for plots and summaries.
 
 * For binomial-logit `glmmTMB` models with one random intercept and no

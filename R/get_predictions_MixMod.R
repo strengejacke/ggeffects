@@ -163,8 +163,11 @@ get_predictions.MixMod <- function(model,
       predicted_data$conf.high <- NA
     }
 
-    # copy standard errors
+    # copy standard errors. Those of zero-inflated models are on the response scale
     attr(predicted_data, "std.error") <- prdat$se.fit
+    if (model_info$is_zero_inflated && type != "zi_prob") {
+      attr(predicted_data, "standard_error_scale") <- "response"
+    }
   }
 
 

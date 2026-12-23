@@ -501,8 +501,10 @@
 #' - `"x"`: the values of the first term in `terms`, used as x-position in plots.
 #' - `"predicted"`: the predicted values of the response, used as y-position in plots.
 #' - `"std.error"`: the standard error of the predictions. *Note that the standard
-#'    errors are always on the link-scale, and not back-transformed for non-Gaussian
-#'    models!*
+#'    errors are usually on the link-scale, and not back-transformed for non-Gaussian
+#'    models! Averaged or simulated predictions, e.g. for `margin = "empirical"` or
+#'    `type = "zero_inflated"`, have standard errors on the response scale. The
+#'    attribute `standard_error_scale` is either `"link"` or `"response"`.*
 #' - `"conf.low"`: the lower bound of the confidence interval for the predicted values.
 #' - `"conf.high"`: the upper bound of the confidence interval for the predicted values.
 #' - `"group"`: the grouping level from the second term in `terms`, used as
