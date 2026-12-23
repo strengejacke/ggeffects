@@ -22,6 +22,10 @@
   of a model, the status variable of a survival model, or a variable that is not
   used in the model is a logical vector.
 
+* `ggpredict()` returns missing values for models without predictions, like
+  `aov()` models with an `Error()` term. The column with the predictions was
+  missing, and `print()` showed the group column as predictions.
+
 * `ggpredict()` with `ci_level = NA` failed for models of class `logistf`,
   `flic`, `flac`, `glmrob`, `lrm`, `orm`, `ols`, `survreg`, `tobit` and `rq`.
 

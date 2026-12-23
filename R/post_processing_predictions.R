@@ -57,7 +57,8 @@
 
   # sort values
   result <- result[order(result$x, result$group), , drop = FALSE]
-  empty_columns <- which(colSums(is.na(result)) == nrow(result))
+  # remove empty columns, but keep the column with predictions
+  empty_columns <- which(colSums(is.na(result)) == nrow(result) & colnames(result) != "predicted")
   if (length(empty_columns)) result <- result[, -empty_columns]
 
   if (.obj_has_name(result, "facet") && is.numeric(result$facet)) {
