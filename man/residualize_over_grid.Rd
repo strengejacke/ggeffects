@@ -10,7 +10,7 @@ residualize_over_grid(grid, model, ...)
 
 \method{residualize_over_grid}{data.frame}(grid, model, predictor_name, ...)
 
-\method{residualize_over_grid}{ggeffects}(grid, model, protect_names = TRUE, ...)
+\method{residualize_over_grid}{ggeffects}(grid, model, protect_names = TRUE, verbose = TRUE, ...)
 }
 \arguments{
 \item{grid}{A data frame representing the data grid, or an object of class
@@ -26,6 +26,8 @@ are computed.}
 
 \item{protect_names}{Logical, if \code{TRUE}, preserves column names from the
 \code{ggeffects} objects that is used as \code{grid}.}
+
+\item{verbose}{Toggle messages.}
 }
 \value{
 A data frame with residuals for the focal predictor.

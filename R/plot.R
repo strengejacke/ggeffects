@@ -263,7 +263,7 @@ plot.ggeffects <- function(x,
   if (show_residuals) {
     model <- .get_model_object(x)
     if (!is.null(model)) {
-      residual_data <- residualize_over_grid(grid = x, model = model)
+      residual_data <- residualize_over_grid(grid = x, model = model, verbose = verbose)
       attr(x, "residual_data") <- residual_data
 
       ## TODO for now, we allow no continuous grouping variables for partial residuals

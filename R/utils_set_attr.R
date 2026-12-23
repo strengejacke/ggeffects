@@ -95,6 +95,10 @@
   prediction_link <- .prediction_link(model, model_info, type, margin, latent, bias_correction)
   attr(data, "link_inverse") <- prediction_link$linkinv
   attr(data, "link_function") <- prediction_link$linkfun
+  if (.is_zero_inflated_gam(model) && !isTRUE(type %in% .linear_predictor_types)) {
+    attr(data, "link_inverse") <- .link_zero_inflated_gam(type)$linkinv
+    attr(data, "link_function") <- .link_zero_inflated_gam(type)$linkfun
+  }
   attr(data, "n.trials") <- n.trials
   attr(data, "latent") <- latent
   attr(data, "latent_thresholds") <- latent_thresholds

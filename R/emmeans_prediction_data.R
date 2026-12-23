@@ -322,7 +322,7 @@
 
   # setup arguments
   emmeans_args <- list(
-    model,
+    .prepare_gam_for_emmeans(model),
     specs = cleaned_terms,
     at = data_grid,
     mode = pmode,
@@ -331,6 +331,11 @@
   )
   # add vcov-information if available
   if (!is.null(vcov_info)) {
+    if (is.matrix(vcov_info$vcov)) {
+      others <- .other_gam_coefficients(model)
+      vcov_info$vcov[others, ] <- 0
+      vcov_info$vcov[, others] <- 0
+    }
     emmeans_args <- insight::compact_list(
       c(emmeans_args, list(vcov = vcov_info$vcov), vcov_info$vcov_args)
     )

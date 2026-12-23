@@ -81,6 +81,9 @@
     df <- .get_df(object)
   }
 
+  object <- .prepare_gam_for_emmeans(object)
+  call_emmeans <- function(...) .muffle_factor_warnings(do.call(...), object)
+
   # pvalue adjustment
   if (is.null(p_adjust)) {
     p_adjust <- "none"
@@ -99,7 +102,7 @@
       # here comes the code to test wether a slope is significantly different
       # from null (contrasts)
       # -----------------------------------------------------------------------
-      emm <- do.call(emmeans::emtrends, .compact_list(list(
+      emm <- call_emmeans(emmeans::emtrends, .compact_list(list(
         object,
         specs = focal,
         var = focal,
@@ -133,7 +136,7 @@
 
       ## TODO: 3-way interaction?
 
-      emm <- do.call(emmeans::emtrends, my_args)
+      emm <- call_emmeans(emmeans::emtrends, my_args)
       contrast_method <- switch(test,
         custom = custom_contrasts,
         consecutive = "consec",
@@ -176,7 +179,7 @@
       counterfactuals = counterfactuals
     ))
 
-    emm <- do.call(emmeans::emmeans, my_args)
+    emm <- call_emmeans(emmeans::emmeans, my_args)
     # set default option when test is not "interaction"
     if (is.null(test_args) && test != "interaction") {
       test_args <- emmeans::get_emm_option("contrast")

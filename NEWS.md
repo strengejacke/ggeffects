@@ -9,6 +9,20 @@
 
 ## Bug fixes
 
+* Predictions for `gam()` models from *mgcv* with the families `ziplss()`,
+  `ziP()` and `gaulss()` were wrong or failed. `ggpredict()` stopped with an
+  error for `gaulss()` and for `ziplss()` with `type = "zero_inflated"`,
+  returned counts instead of probabilities for `type = "zi_prob"`, and returned
+  the logarithm of the counts for `ziP()`. It failed if a character predictor
+  was held constant, and character focal terms had the predictions of other
+  levels. `ggemmeans()` and `test_predictions()` added up both linear predictors
+  of `ziplss()` and `gaulss()`. `ziP()` models with estimated `theta` have no
+  confidence intervals for `type = "zi_prob"`.
+
+* `test_predictions()` stops for zero-inflation probabilities and expected
+  counts of `ziplss()` and `ziP()` models. It returned contrasts of the Poisson
+  parameter. Partial residuals are not available for these models.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

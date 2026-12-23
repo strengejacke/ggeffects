@@ -66,7 +66,10 @@ ggemmeans <- function(
     model <- model$fit
   }
 
-  if (inherits(model, "MixMod") && type == "zi_prob") {
+  if (
+    (inherits(model, "MixMod") && type == "zi_prob") ||
+      (.is_zero_inflated_gam(model) && type != "fixed")
+  ) {
     insight::format_error(sprintf(
       "This prediction-type is currently not available for models of class '%s'.",
       class(model)[1]
@@ -235,7 +238,7 @@ ggemmeans <- function(
     )
 
     # fix gam here
-    if (inherits(model, "gam") && isTRUE(model_info$is_zero_inflated)) {
+    if (!is.null(prediction_data) && .is_zero_inflated_gam(model)) {
       prediction_data$predicted <- exp(prediction_data$predicted)
       prediction_data$conf.low <- exp(prediction_data$conf.low)
       prediction_data$conf.high <- exp(prediction_data$conf.high)
