@@ -21,6 +21,62 @@
   centering of the fitted model. Confidence intervals for models with such
   terms change (#240).
 
+* `ggpredict(type = "zero_inflated")` for *glmmTMB* models attached the
+  confidence intervals to the wrong levels of character predictors, and of
+  factors whose levels `terms` listed in another order (like
+  `"mined [no, yes]"`). The simulation now uses the level order of the model.
+
+* Standard errors from the variance-covariance matrix used the wrong columns of
+  the model matrix for character focal terms, and for factor focal terms when
+  `terms` listed the levels in another order or without the reference level
+  (like `"x [c, b]"`). Confidence intervals were wrong or missing, for example
+  with `vcov` or `interval = "prediction"`, for *lme*, *gls*, *polr* and
+  *zeroinfl* models, and in `vcov()` and
+  `test_predictions(engine = "ggeffects")`. *polr* models with character focal
+  terms failed. The model matrix now uses the levels of the fitted model. This
+  also fixes `type = "zero_inflated"` for *zeroinfl* and *hurdle* models, and
+  predictions of *lme* and *glmmPQL* models with two character focal terms.
+
+* `ggpredict()` with `vcov` attached the standard errors to the wrong rows when
+  there was more than one focal term, for *glm*, *brglm*, *bayesglm*, *glmRob*,
+  *speedglm*, *svyglm.nb* and *averaging* models.
+
+* Standard errors from the variance-covariance matrix always referred to the
+  first level of factors that were held constant, also when `condition` or
+  `margin = "mean_mode"` selected another level. Standard errors for models with
+  ordered factors, with contrasts that were set in the call to the model, with
+  `factor()` in the formula, or with a predictor that is also a grouping
+  variable were wrong as well. This affected the same models and functions, and
+  standard errors of *betareg*, *geeglm*, *gamlss*, *vgam* and *hurdle* models.
+
+* Standard errors of *fixest* models with instrumental variables ignored the
+  endogenous variable, and were missing when it was the focal term. Models with
+  `i()`, `poly()` or `scale()` had wrong or no confidence intervals. The default
+  intervals also depend on the version of *fixest*. Since *fixest* 0.13.0, the
+  default variance-covariance matrix of the models is IID instead of clustered,
+  and `ggpredict()` uses the matrix of the model (#670).
+
+* `vcov()` for predictions returned too few rows and columns when a grouping
+  variable of a mixed model was a focal term. The rows did not match the
+  predictions when `terms` listed the values of the third or fourth focal term
+  in descending order (like `"x [3, 1]"`), for `ggeffect()` with three focal
+  terms, and for predictions that were sorted by the user. For subsets of
+  predictions, it had the rows of all predictions. The matrix now has one row
+  and one column for each combination of the focal terms, in the order of the
+  predictions. `vcov()` returns `NULL` with a message if the rows can't be
+  matched, e.g. for `ggeffect()` with four focal terms.
+
+* `ggpredict()` returned no confidence intervals when `vcov` was a matrix and the
+  model had aliased coefficients.
+
+* Removed the message that confidence intervals may be inaccurate when a term
+  with `scale()` is held constant. These standard errors are now correct.
+
+* Standard errors of *zeroinfl* and *hurdle* models were zero or missing when a
+  character predictor was held constant, or when the count model had an offset
+  and an interaction term. They were wrong or missing when the count model used
+  `poly()`, `ns()`, `scale()` or similar functions.
+
 * `test_predictions()` with `margin = "average"` (or `"empirical"`, `"counterfactual"`)
   no longer fails with "logical subscript too long" when testing categorical
   focal terms (#668).
@@ -36,6 +92,12 @@
 * `ggpredict()` with `type = "zero_inflated"` for `glmmTMB` models returns
   confidence intervals when a factor or character predictor is held at a
   single level via `condition` (#231).
+
+* `ggpredict()` and `ggemmeans()` with `type = "zero_inflated"` attached the
+  predicted values to the wrong rows, and centered the confidence intervals on
+  these values, when `terms` listed numeric values or the levels of a factor
+  with numeric levels in non-ascending order, for example `"cover [1, -1, 0]"`
+  or `"xn [10, 5, 2]"`.
 
 * Plot colors supplied for each numeric prediction group are preserved when
   `show_data = TRUE` (#404).

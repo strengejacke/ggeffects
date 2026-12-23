@@ -112,27 +112,23 @@ vcov.ggeffects <- function(object,
   # clean terms from brackets
   original_terms <- .clean_terms(original_terms)
 
-  # sort data by grouping levels, so we have the correct order
-  # to slice data afterwards
-  if (length(original_terms) > 2) {
-    trms <- original_terms[3]
-    newdata <- newdata[order(newdata[[trms]]), , drop = FALSE]
+  newdata <- .sort_like_predictions(newdata, object, original_terms)
+  if (is.null(newdata)) {
+    if (verbose) {
+      insight::format_alert(
+        "Could not match the rows of the variance-covariance matrix with the predictions. Returning `NULL`."
+      )
+    }
+    return(NULL)
   }
-
-  if (length(original_terms) > 1) {
-    trms <- original_terms[2]
-    newdata <- newdata[order(newdata[[trms]]), , drop = FALSE]
-  }
-
-  trms <- original_terms[1]
-  newdata <- newdata[order(newdata[[trms]]), , drop = FALSE]
 
   # rownames were resorted as well, which causes troubles in model.matrix
   rownames(newdata) <- NULL
   tryCatch(
     .vcov_helper(
       model, model_frame, newdata, vcov = vcov, vcov_args = vcov_args,
-      original_terms = original_terms, full.vcov = TRUE, verbose = verbose
+      original_terms = original_terms, full.vcov = TRUE,
+      constant_values = c(attr(object, "constant.values"), as.list(attr(object, "condition")))
     ),
     error = function(e) {
       if (verbose) {
@@ -154,10 +150,72 @@ vcov.ggeffects <- function(object,
                          vcov_args,
                          original_terms,
                          full.vcov = FALSE,
-                         verbose = TRUE) {
+                         constant_values = NULL) {
   # get variance-covariance matrix
   vcm <- .get_variance_covariance_matrix(model, vcov, vcov_args)
 
+  # coefficients of the count model of pscl models have a "count_" prefix,
+  # columns of the model matrix have not. Remove it, so columns can be matched
+  if (inherits(model, c("zeroinfl", "hurdle"))) {
+    dimnames(vcm) <- lapply(dimnames(vcm), function(i) sub("^count_", "", i))
+  }
+
+  # The data grid has all levels of the factors that are held constant (numeric
+  # variables if factor() is used in the formula). Standard errors differ between
+  # levels, so only use the rows with the levels that were used for the predictions.
+  rows <- seq_len(nrow(newdata))
+  for (i in setdiff(intersect(names(constant_values), colnames(newdata)), original_terms)) {
+    at_level <- which(as.character(newdata[[i]][rows]) == as.character(constant_values[[i]][1]))
+    if (length(at_level)) rows <- rows[at_level]
+  }
+
+  # we only need one row for each combination of the focal terms. Else, especially
+  # for mixed models, we often run into memory allocation problems.
+  focal_terms <- intersect(original_terms, colnames(newdata))
+  rows <- rows[!duplicated(newdata[rows, focal_terms, drop = FALSE])]
+
+  # code to compute se of prediction taken from
+  # http://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#predictions-andor-confidence-or-prediction-intervals-on-predictions # nolint
+  if (inherits(model, "fixest")) {
+    mm <- .model_matrix_fixest(model, model_frame, newdata[rows, , drop = FALSE])
+    if (!all(setdiff(colnames(vcm), ".theta") %in% colnames(mm))) {
+      return(NULL)
+    }
+  } else {
+    mm <- .model_matrix_grid(model, model_frame, newdata[rows, , drop = FALSE])
+  }
+
+  # names with special characters have backticks in the model matrix, but not always
+  # in the variance-covariance matrix
+  colnames(mm) <- gsub("`", "", colnames(mm), fixed = TRUE)
+  dimnames(vcm) <- lapply(dimnames(vcm), gsub, pattern = "`", replacement = "", fixed = TRUE)
+
+  # aliased coefficients
+  aliased <- is.na(diag(vcm))
+  vcm <- vcm[!aliased, !aliased, drop = FALSE]
+
+  # The variance-covariance matrix may have further parameters, e.g. thresholds
+  if (ncol(mm) != ncol(vcm) || inherits(model, c("polr", "clm", "clm2", "clmm", "mixor", "multinom", "ordinal_weightit", "brmultinom", "bracl", "fixest", "multinom_weightit"))) { # nolint
+    shared_columns <- intersect(colnames(mm), colnames(vcm))
+    if (!length(shared_columns)) {
+      return(NULL)
+    }
+    mm <- mm[, shared_columns, drop = FALSE]
+    vcm <- vcm[shared_columns, shared_columns, drop = FALSE]
+  }
+
+  if (full.vcov) {
+    mm %*% vcm %*% t(mm)
+  } else {
+    rowSums((mm %*% vcm) * mm)
+  }
+}
+
+
+# The columns of the model matrix only match the coefficients if factors have the
+# levels and contrasts of the fitted model, and if terms like poly() or scale() use
+# the basis of the fitted model.
+.model_matrix_grid <- function(model, model_frame, newdata) {
   model_terms <- tryCatch(
     stats::terms(model),
     error = function(e) insight::find_formula(model, verbose = FALSE)$conditional
@@ -169,229 +227,162 @@ vcov.ggeffects <- function(object,
     model_terms <- insight::find_formula(model, verbose = FALSE)$conditional
   }
 
-  # drop offset from model_terms
-  if (inherits(model, c("zeroinfl", "hurdle", "zerotrunc"))) {
-    all_terms <- insight::find_terms(model, verbose = FALSE)$conditional
-    off_terms <- grepl("^offset\\((.*)\\)", all_terms)
-    if (any(off_terms)) {
-      all_terms <- all_terms[!off_terms]
-      ## TODO preserve interactions
-      vcov_names <- dimnames(vcm)[[1]][grepl(":", dimnames(vcm)[[1]], fixed = TRUE)]
-      if (length(vcov_names)) {
-        vcov_names <- gsub(":", "*", vcov_names, fixed = TRUE)
-        all_terms <- unique(c(all_terms, vcov_names))
-      }
-      off_terms <- grepl("^offset\\((.*)\\)", all_terms)
-      model_terms <- stats::reformulate(all_terms[!off_terms], response = insight::find_response(model))
-    }
+  # the basis is saved as "predvars". The terms of some models do not have it, e.g.
+  # from "pscl" or "ivreg" (then use the terms of the model frame) or "vgam" (then
+  # compute it from the model data)
+  source_terms <- model_terms
+  if (is.null(attr(source_terms, "predvars"))) {
+    source_terms <- .safe(attr(model[["model"]], "terms"))
   }
-
-  # check if factors are held constant. if so, we have just one level in the
-  # data, which is too few to compute the vcov - in this case, remove those
-  # factors from model formula and vcov
-
-  re.terms <- insight::find_random(model, split_nested = TRUE, flatten = TRUE)
-  nlevels_terms <- vapply(
-    colnames(newdata),
-    function(.x) !(.x %in% re.terms) && is.factor(newdata[[.x]]) && nlevels(newdata[[.x]]) == 1,
-    logical(1)
-  )
-
-  if (any(nlevels_terms)) {
-    # once we have removed factors with one level only, we need to recalculate
-    # the model terms
-    all_terms <- setdiff(
-      insight::find_terms(model, verbose = FALSE)$conditional,
-      colnames(newdata)[nlevels_terms]
-    )
-
-    # This was the old code - restore if we run into any edge cases that
-    # no longer work.
-    # model_terms <- stats::reformulate(all_terms, response = insight::find_response(model))
-    # vcm <- vcm[!nlevels_terms, !nlevels_terms, drop = FALSE]
-
-    # if we have a "terms" object, we drop the constant factors (and all terms
-    # that include them) from it, so attributes like "predvars" (the basis of
-    # poly() or scale()) are preserved
-    reduced_terms <- NULL
-    if (inherits(model_terms, "terms")) {
-      reduced_terms <- .safe(.drop_constant_terms(model_terms, colnames(newdata)[nlevels_terms]))
-    }
-    # else, for the model matrix, we need the variable names, not the term
-    # notation - thus, we "reformulate" the terms
-    if (is.null(reduced_terms)) {
-      reduced_terms <- stats::reformulate(
-        all.vars(stats::reformulate(all_terms)),
-        response = insight::find_response(model)
-      )
-    }
-    model_terms <- reduced_terms
-    # check which terms are in the vcov-matrix, and filter
-    keep_vcov_cols <- c("(Intercept)", grep(
-      paste0("(", paste0("\\Q", all_terms, "\\E", collapse = "|") , ")"),
-      colnames(vcm),
-      value = TRUE
+  if (is.null(attr(source_terms, "predvars"))) {
+    source_terms <- .safe(attr(
+      stats::model.frame(stats::delete.response(stats::terms(model_terms)), model_frame),
+      "terms"
     ))
-    keep_vcov_cols <- intersect(keep_vcov_cols, colnames(vcm))
-    vcm <- vcm[keep_vcov_cols, keep_vcov_cols, drop = FALSE]
   }
 
-  # sanity check - if "scale()" was used in formula, and that variable is
-  # held constant, then scale() will return NA and no SEs are returned.
-  # To check this, we extract all terms, and also save the cleaned terms as names
-  # (so we can find the variables in the "newdata") - but only run this check if
-  # the user wants to hear it
-  if (verbose) {
-    scale_terms <- insight::find_terms(model, verbose = FALSE)$conditional
-    scale_terms <- stats::setNames(scale_terms, insight::clean_names(scale_terms))
-    # check if any term containts "scale()"
-    scale_transform <- grepl("scale(", scale_terms, fixed = TRUE)
-    if (any(scale_transform)) {
-      # if so, kepp only terms with scale
-      scale_terms <- scale_terms[scale_transform]
-      # now get the data for those terms and see if any term has only 1 unique value,
-      # which indicated, it is hold constant
-      scale_terms <- scale_terms[names(scale_terms) %in% colnames(newdata)]
-      tmp <- .safe(newdata[names(scale_terms)])
-      if (!is.null(tmp)) {
-        n_unique <- vapply(tmp, insight::n_unique, numeric(1))
-        problematic <- n_unique == 1
-        if (any(problematic)) {
-          insight::format_alert(paste0(
-            "`scale()` is used on the model term",
-            ifelse(sum(problematic) > 1, "s ", " "),
-            datawizard::text_concatenate(names(scale_terms)[problematic], enclose = "\""),
-            ifelse(sum(problematic) > 1, ", which are ", ", which is "),
-            "used as non-focal term and hold constant at a specific value.",
-            " Confidence intervals are eventually not calculated or inaccurate.",
-            " To solve this issue, standardize your variable before fitting",
-            " the model and don't use `scale()` in the model-formula."
-          ))
-        }
-      }
-    }
+  # the terms of the count model were created inside of zeroinfl() or hurdle(), where
+  # `offset` is an argument without value, so offset() is not found in that environment
+  if (inherits(model, c("zeroinfl", "hurdle"))) {
+    environment(model_terms) <- environment(model[["terms"]][["full"]])
   }
 
-  # code to compute se of prediction taken from
-  # http://bbolker.github.io/mixedmodels-misc/glmmFAQ.html#predictions-andor-confidence-or-prediction-intervals-on-predictions # nolint
-  mm <- stats::model.matrix(model_terms, newdata)
+  model_terms <- .copy_predvars(stats::delete.response(stats::terms(model_terms)), source_terms)
 
-  # here we need to fix some term names, so variable names match the column
-  # names from the model matrix. NOTE that depending on the type of contrasts,
-  # the naming column names for factors differs: for "contr.sum", column names
-  # of factors are named "Species1", "Species2", etc., while for "contr.treatment",
-  # column names are "Speciesversicolor", "Speciesvirginica", etc.
+  # not all models save the levels, so we restore those of the model data first
+  newdata <- .restore_ordered_factors(.restore_factor_levels(newdata, model_frame), model_frame)
+  model_contrasts <- .get_model_contrasts(model)
+  model_levels <- .get_model_levels(model, model_contrasts)
 
-  contrs <- attr(mm, "contrasts")
-
-  if (!.is_empty(contrs)) {
-    # check which contrasts are actually in terms-argument,
-    # and which terms also appear in contrasts
-    keep.c <- names(contrs) %in% original_terms
-    rem.t <- original_terms %in% names(contrs)
-
-    # only iterate required terms and contrasts
-    contrs <- contrs[keep.c]
-    original_terms <- original_terms[!rem.t]
-
-    add.terms <- unlist(Map(function(.x, .y) {
-      f <- model_frame[[.y]]
-      if (!is.factor(f)) {
-        f <- factor(f, levels = sort(unique(f)))
-      }
-      if (.x %in% c("contr.sum", "contr.helmert")) {
-        sprintf("%s%s", .y, 1:(nlevels(f) - 1))
-      } else if (.x == "contr.poly") {
-        sprintf("%s%s", .y, c(".L", ".Q", ".C"))
-      } else {
-        sprintf("%s%s", .y, levels(f)[2:nlevels(f)])
-      }
-    }, contrs, names(contrs)))
-
-    original_terms <- c(original_terms, add.terms)
-  }
-
-  # we need all this intersection-stuff to reduce the model matrix and remove
-  # duplicated entries. Else, especially for mixed models, we often run into
-  # memory allocation problems. The problem is to find the correct rows of
-  # the matrix that should be kept, and only take those columns of the
-  # matrix for which terms we need standard errors.
-
-  model_matrix_data <- as.data.frame(mm)
-
-  # we may have backticks in our model matrix, so remove those from column names
-  if (any(startsWith(colnames(model_matrix_data), "`"))) {
-    colnames(model_matrix_data) <- gsub("^`(.*)`$", "\\1", colnames(model_matrix_data))
-  }
-
-  rows_to_keep <- as.numeric(rownames(unique(
-    model_matrix_data[intersect(colnames(model_matrix_data), original_terms)]
-  )))
-
-  # for poly-terms, we have no match, so fix this here
-  if (.is_empty(rows_to_keep) || !all(original_terms %in% colnames(model_matrix_data))) {
-    inters <- which(insight::clean_names(colnames(model_matrix_data)) %in% original_terms)
-    rows_to_keep <- as.numeric(rownames(unique(model_matrix_data[inters])))
-  }
-
-  mm <- mm[rows_to_keep, , drop = FALSE]
-
-  if (inherits(model, c("polr", "mixor", "multinom", "ordinal_weightit", "brmultinom", "bracl", "fixest", "multinom_weightit"))) { # nolint
-    keep <- intersect(colnames(mm), colnames(vcm))
-    vcm <- vcm[keep, keep, drop = FALSE]
-    mm <- mm[, keep]
-  }
-
-  # try to compute the variance-covariance matrix
-  result <- .safe(
-    if (full.vcov) {
-      mm %*% vcm %*% t(mm)
-    } else {
-      colSums(t(mm %*% vcm) * t(mm))
-    }
+  model_variables <- gsub("`", "", .terms_variables(model_terms), fixed = TRUE)
+  mf <- stats::model.frame(
+    model_terms,
+    newdata,
+    na.action = stats::na.pass,
+    xlev = model_levels[names(model_levels) %in% model_variables]
   )
-
-  # sanity check for non-conformable arguments
-  if (is.null(result)) {
-    # make sure both matrices have the same number of columns
-    shared_colums <- intersect(colnames(mm), colnames(vcm))
-    mm <- mm[, shared_colums]
-    vcm <- vcm[shared_colums, shared_colums, drop = FALSE]
-    # try again
-    result <- .safe(
-      if (full.vcov) {
-        mm %*% vcm %*% t(mm)
-      } else {
-        colSums(t(mm %*% vcm) * t(mm))
-      }
-    )
-  }
-
-  result
+  stats::model.matrix(
+    model_terms,
+    mf,
+    contrasts.arg = model_contrasts[names(model_contrasts) %in% colnames(mf)]
+  )
 }
 
 
-.drop_constant_terms <- function(model_terms, constant_vars) {
-  term_factors <- attr(model_terms, "factors")
-  constant_vars <- intersect(constant_vars, rownames(term_factors))
-  if (!length(constant_vars)) {
+# Sort a data grid like the predictions. The order of the predictions differs between
+# functions and models. Predictions can also be a subset, or be sorted by the user, so
+# we match the values of all focal terms. Returns NULL if values do not match, e.g. for
+# `ggeffect()`, which has no columns for the fourth and fifth focal term.
+.sort_like_predictions <- function(newdata, predictions, focal_terms) {
+  columns <- c("x", "group", "facet", "panel", "grid")[seq_along(focal_terms)]
+  grid_values <- lapply(newdata[focal_terms], function(i) droplevels(as.factor(i)))
+  # keep the levels that are not in a subset, else value labels can't be matched
+  prediction_values <- lapply(columns, function(i) as.factor(predictions[[i]]))
+  for (i in seq_along(focal_terms)) {
+    # numeric variables can have value labels instead of values in the predictions
+    if (
+      !all(levels(prediction_values[[i]]) %in% levels(grid_values[[i]])) &&
+        nlevels(prediction_values[[i]]) == nlevels(grid_values[[i]])
+    ) {
+      levels(prediction_values[[i]]) <- levels(grid_values[[i]])
+    }
+  }
+  combine <- function(i) do.call(paste, c(unname(i), sep = "|"))
+  grid_values <- combine(grid_values)
+  prediction_values <- combine(prediction_values)
+
+  if (!all(prediction_values %in% grid_values)) {
     return(NULL)
   }
-  drop_terms <- which(colSums(term_factors[constant_vars, , drop = FALSE]) > 0)
-  reduced_terms <- stats::drop.terms(model_terms, drop_terms, keep.response = TRUE)
-  # drop.terms() subsets "predvars" by term position, which does not match the
-  # variables for offsets or interactions, so we match variables by name
-  predvars <- attr(model_terms, "predvars")
-  if (!is.null(predvars)) {
-    old_vars <- vapply(as.list(attr(model_terms, "variables"))[-1], insight::safe_deparse, character(1))
-    new_vars <- vapply(as.list(attr(reduced_terms, "variables"))[-1], insight::safe_deparse, character(1))
-    keep_vars <- match(new_vars, old_vars)
-    if (anyNA(keep_vars)) {
-      return(NULL)
-    }
-    attr(reduced_terms, "predvars") <- predvars[c(1, keep_vars + 1)]
+  position <- match(grid_values, prediction_values)
+  newdata[order(position, na.last = NA), , drop = FALSE]
+}
+
+
+# contrasts of the factors in the (conditional) model
+.get_model_contrasts <- function(model) {
+  if (isS4(model) || inherits(model, c("glmmTMB", "gamlss"))) {
+    model_contrasts <- .safe(attr(stats::model.matrix(model), "contrasts"))
+  } else {
+    model_contrasts <- .conditional_part(.safe(model[["contrasts"]]))
   }
-  reduced_terms
+  if (is.list(model_contrasts)) model_contrasts else NULL
+}
+
+
+# levels of the factors in the (conditional) model. The model data may have
+# further levels that were not used to fit the model.
+.get_model_levels <- function(model, model_contrasts = NULL) {
+  if (inherits(model, "vlm")) {
+    model_levels <- .safe(model@xlevels)
+  } else if (isS4(model) || inherits(model, c("glmmTMB", "gamlss"))) {
+    model_levels <- .safe(stats::.getXlevels(stats::terms(model), stats::model.frame(model)))
+  } else if (inherits(model, c("lme", "gls"))) {
+    # the row names of contrast matrices are the levels
+    model_levels <- lapply(Filter(is.matrix, model_contrasts), rownames)
+  } else {
+    model_levels <- .safe(model[["xlevels"]])
+    if (is.null(model_levels)) {
+      model_levels <- .conditional_part(.safe(model[["levels"]]))
+    }
+  }
+  if (is.list(model_levels)) model_levels else NULL
+}
+
+
+# "fixest" has a method for new data, which considers levels, contrasts and the basis
+# of poly() etc.
+.model_matrix_fixest <- function(model, model_frame, newdata) {
+  # terms like "i(f)" have a column for each level, named "f::a", but only for levels
+  # that are in the data. Thus, add rows with all levels from the model data.
+  params <- names(stats::coef(model))
+  i_variables <- unlist(regmatches(params, gregexpr("[^:]+(?=::)", params, perl = TRUE)))
+  all_levels <- !duplicated(model_frame[intersect(i_variables, colnames(model_frame))])
+  shared <- intersect(colnames(newdata), colnames(model_frame))
+  # the data grid has factors for numeric fixed effects, so restore their type. Fixed
+  # effects can also be dates, which we compare as text.
+  for (i in shared) {
+    if (is.numeric(model_frame[[i]])) {
+      newdata[[i]] <- as.numeric(as.character(newdata[[i]]))
+    } else if (is.factor(newdata[[i]]) && !is.factor(model_frame[[i]])) {
+      model_frame[[i]] <- as.character(model_frame[[i]])
+    }
+  }
+  all_data <- droplevels(rbind(newdata[shared], model_frame[all_levels, shared, drop = FALSE]))
+  all_data <- .restore_ordered_factors(.restore_factor_levels(all_data, model_frame), model_frame)
+
+  mm <- stats::model.matrix(model, data = all_data, type = "rhs")
+  # endogenous variables of instrumental variable models have a separate matrix
+  if (!is.null(model[["iv_endo_names_fit"]])) {
+    endogenous <- stats::model.matrix(model, data = all_data, type = "iv.endo")
+    colnames(endogenous) <- model[["iv_endo_names_fit"]]
+    mm <- cbind(mm, endogenous)
+  }
+  mm[seq_len(nrow(newdata)), , drop = FALSE]
+}
+
+
+# models with several parts, like "betareg", "zeroinfl" or "ivreg", have a list
+# for each part
+.conditional_part <- function(x) {
+  part <- intersect(c("count", "mean", "regressors"), names(x))
+  if (length(part) && is.list(x[[part[1]]])) x[[part[1]]] else x
+}
+
+
+# copy the basis of poly(), scale() etc. for all variables of a model
+.copy_predvars <- function(model_terms, source_terms) {
+  predvars <- attr(source_terms, "predvars")
+  positions <- match(.terms_variables(model_terms), .terms_variables(source_terms))
+  if (is.null(attr(model_terms, "predvars")) && !is.null(predvars) && !anyNA(positions)) {
+    attr(model_terms, "predvars") <- predvars[c(1, positions + 1)]
+  }
+  model_terms
+}
+
+
+.terms_variables <- function(model_terms) {
+  vapply(as.list(attr(model_terms, "variables"))[-1], insight::safe_deparse, character(1))
 }
 
 
