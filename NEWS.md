@@ -13,8 +13,12 @@
   predictions for linear models, and subtracted their squares for other models.
   Standard errors of pairwise comparisons and interaction contrasts could be
   several times too large. They now include the covariances, and they consider
-  the `vcov` argument. The function also failed for `ggeffect()` objects of
-  generalized linear models.
+  the `vcov` argument, except for marginal means over the levels of other
+  factors.
+
+* `test_predictions(engine = "ggeffects")` for marginal means of generalized
+  linear models used the standard errors for the reference levels of other
+  factors (`ggemmeans()`), or failed (`ggeffect()`).
 
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale

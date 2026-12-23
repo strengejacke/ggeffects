@@ -429,7 +429,7 @@ test_that("test_predictions, engine ggeffects, robust variances of zero", {
     out <- suppressWarnings(test_predictions(ggpredict(model, ...), engine = "ggeffects", vcov = "HC1"))
     as.vector(attributes(out)$standard_error)
   }
-  for (i in 1:5) {
+  for (i in c(1:5, 8)) {
     set.seed(i)
     single_data <- data.frame(level = factor(c(1:4, rep(5:6, c(3, 8)))), y = rnorm(15, 100, 30))
     m1 <- lm(y ~ level, data = single_data)
@@ -444,7 +444,7 @@ test_that("test_predictions, engine ggeffects, robust variances of zero", {
     m3 <- lm(y ~ level + year0, data = single_data)
     variance <- rowSums((contrasts %*% sandwich::vcovHC(m3, type = "HC1")[1:6, 1:6]) * contrasts)
     out <- robust_se(m2, "level", condition = c(year = 2008))
-    expect_equal(out[!no_variance], sqrt(variance[!no_variance]), tolerance = 1e-5)
+    expect_equal(out, ifelse(no_variance, NA, sqrt(abs(variance))), tolerance = 1e-5)
   }
   # "HC3" is not defined for these levels
   expect_message(
@@ -454,6 +454,54 @@ test_that("test_predictions, engine ggeffects, robust variances of zero", {
     regex = "Could not compute standard errors"
   )
   expect_true(all(is.na(attributes(out)$standard_error)))
+  # the default covariance matrix
+  out1 <- test_predictions(ggpredict(m1, "level"), engine = "ggeffects")
+  out2 <- test_predictions(ggpredict(m1, "level"), engine = "ggeffects", vcov = TRUE)
+  expect_equal(attributes(out2)$standard_error, attributes(out1)$standard_error, tolerance = 1e-6)
+
+  # variances can be negative for two-way clusters
+  set.seed(4)
+  cluster_data <- data.frame(
+    y = rnorm(30),
+    level = factor(rep(1:3, 10)),
+    z = rnorm(30),
+    cluster1 = sample.int(3, 30, TRUE),
+    cluster2 = sample.int(3, 30, TRUE)
+  )
+  m4 <- lm(y ~ level + z, data = cluster_data)
+  vcov_cluster <- suppressWarnings(sandwich::vcovCL(m4, cluster = cluster_data[c("cluster1", "cluster2")]))
+  out <- test_predictions(ggpredict(m4, "level"), engine = "ggeffects", vcov = vcov_cluster)
+  expect_equal(
+    as.vector(attributes(out)$standard_error),
+    c(NA, sqrt(vcov_cluster["level3", "level3"]), NA),
+    tolerance = 1e-5
+  )
+})
+
+
+test_that("test_predictions, engine ggeffects, marginal means of glm() models", {
+  skip_if_not_installed("effects")
+  skip_if_not_installed("emmeans")
+  titanic <- as.data.frame(datasets::Titanic)
+  m <- glm(Survived ~ Class + Sex + Age, data = titanic, weights = Freq, family = binomial())
+  for (marginal_means in c(ggemmeans, ggeffect)) {
+    pr <- marginal_means(m, "Class")
+    out <- test_predictions(pr, engine = "ggeffects", test = "contrast")
+    expected <- pr$std.error * pr$predicted * (1 - pr$predicted)
+    expect_equal(as.vector(attributes(out)$standard_error), expected, tolerance = 1e-5)
+    expect_message(
+      test_predictions(pr, engine = "ggeffects", vcov = "HC1"),
+      regex = "do not consider"
+    )
+  }
+  # intervals based on the normal distribution
+  data(efc, package = "ggeffects")
+  efc$e42dep <- as.factor(efc$e42dep)
+  efc$c161sex <- as.factor(efc$c161sex)
+  m <- MASS::glm.nb(neg_c_7 ~ e42dep + c161sex, data = efc, na.action = stats::na.omit)
+  pr <- ggeffect(m, "e42dep")
+  out <- test_predictions(pr, engine = "ggeffects", test = "contrast")
+  expect_equal(as.vector(attributes(out)$standard_error), pr$std.error * pr$predicted, tolerance = 1e-5)
 })
 
 

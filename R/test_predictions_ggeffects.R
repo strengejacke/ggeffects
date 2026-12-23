@@ -53,6 +53,11 @@
   } else {
     covariances <- .covariances_of_predictions(object, ..., verbose = verbose)
   }
+  vcov_requested <- !is.null(list(...)[["vcov"]]) && !isTRUE(list(...)[["vcov"]])
+  if (vcov_requested && verbose && (test == "contrast" || is.null(covariances))) {
+    insight::format_alert("The standard errors of these predictions do not consider the argument `vcov`.")
+  }
+  se_marginal_means <- .se_marginal_means(object)
 
   # we now need to get the model object
   object <- .get_model_object(object)
@@ -76,7 +81,13 @@
   # need to check whether scale is always correct
 
   # for non-Gaussian models, we need to adjust the standard errors
-  if (!minfo$is_linear && !minfo$is_bayesian && !is_latent && type != "simulate") {
+  adjust_std_error <- !minfo$is_linear && !minfo$is_bayesian && !is_latent && type != "simulate"
+  if (adjust_std_error && !is.null(se_marginal_means)) {
+    predictions$std.error <- se_marginal_means
+    if (!is.null(covariances)) {
+      predictions$std.error <- predictions$std.error * covariances$se_ratio
+    }
+  } else if (adjust_std_error) {
     # zero-inflated models? If so, we need to find the correct prediction type
     # since we allow predictions / comparisons for the different model parts
     if (minfo$is_zero_inflated) {
@@ -464,7 +475,7 @@
   if (is.null(model_covariances)) {
     return(NULL)
   }
-  if (!is.null(vcov)) {
+  if (!is.null(vcov) && !isTRUE(vcov)) {
     covariances <- get_covariances(vcov = vcov, vcov_args = vcov_args)
     # e.g. "HC3" is not defined for factor levels with one observation
     if (is.null(covariances)) {
@@ -479,7 +490,9 @@
   model_variances <- diag(model_covariances)
   # robust variances are zero for factor levels with one observation. Due to rounding,
   # these are small positive or negative values
-  variances[which(variances < 1e-12 * model_variances)] <- 0
+  variances[which(abs(variances) < 1e-8 * model_variances)] <- 0
+  # other negative variances are possible for two-way clusters
+  variances[which(variances < 0)] <- NA
   se <- sqrt(variances)
   se_ratio <- se / sqrt(model_variances)
   correlation <- covariances / outer(se, se)
@@ -489,6 +502,38 @@
   correlation[is_zero, ] <- 0
   correlation[, is_zero] <- 0
   list(correlation = correlation, std_error = se, se_ratio = se_ratio)
+}
+
+
+# Marginal means of non-Gaussian models are averages over the levels of other factors, while
+# `predict()` returns standard errors for the reference levels. So the standard errors of the
+# marginal means are transformed to the response scale (delta method). Returns `NULL` if they
+# are not on the scale of the linear predictor.
+.se_marginal_means <- function(object) {
+  if (!identical(attributes(object)$margin, "marginalmeans") || is.null(object$conf.low)) {
+    return(NULL)
+  }
+  .safe({
+    model <- .get_model_object(object)
+    link_function <- insight::link_function(model)
+    width <- suppressWarnings(link_function(object$conf.high) - link_function(object$conf.low))
+    crit_values <- abs(width) / (2 * object$std.error)
+    # confidence intervals are based on the normal or the t distribution. The degrees of
+    # freedom of the package "effects" can differ from those of the object
+    dof <- min(attributes(object)$df, insight::get_df(model, type = "residual"))
+    ci <- (1 + attributes(object)$ci_level) / 2
+    expected <- c(stats::qnorm(ci), stats::qt(ci, df = dof))
+    if (isTRUE(all(crit_values > 0.999 * min(expected) & crit_values < 1.001 * max(expected)))) {
+      object$std.error * .derivative(insight::link_inverse(model), link_function(object$predicted))
+    }
+  })
+}
+
+
+# absolute value of the first derivative
+.derivative <- function(f, x) {
+  h <- 1e-6 * pmax(1, abs(x))
+  abs(f(x + h) - f(x - h)) / (2 * h)
 }
 
 
@@ -514,10 +559,9 @@
   if (not_transformed || !isTRUE(all.equal(back_transform(untransformed), predicted))) {
     return(std_error)
   }
-  h <- 1e-6 * pmax(1, abs(untransformed))
-  derivative <- (back_transform(untransformed + h) - back_transform(untransformed - h)) / (2 * h)
+  derivative <- .derivative(back_transform, untransformed)
   if (anyNA(derivative)) {
     return(std_error)
   }
-  abs(derivative) * std_error
+  derivative * std_error
 }
