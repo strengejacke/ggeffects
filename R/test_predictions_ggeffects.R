@@ -23,8 +23,11 @@
   at_list <- attributes(object)$at.list
   type <- attributes(object)$type
   margin <- attributes(object)$margin
-  std_erros <- attributes(object)$standard_error
   dof <- attributes(object)$df
+  # `ggeffect()` objects have no type
+  if (is.null(type) || is.na(type)) {
+    type <- "response"
+  }
   condition <- attributes(object)$condition
   back_transform <- isTRUE(attributes(object)$back_transform)
   untransformed_predictions <- attributes(object)$untransformed_predictions
@@ -43,8 +46,18 @@
     ), call. = FALSE, immediate. = TRUE)
   }
 
-  # vcov matrix, for adjusting se
-  vcov_matrix <- .safe(stats::vcov(object, verbose = FALSE, ...))
+  # contrasts of predictions that are correlated need the covariances of the predictions.
+  # Tests of single predictions keep their confidence intervals, and ignore `vcov`
+  if (test == "contrast") {
+    covariances <- .covariances_of_predictions(object)
+  } else {
+    covariances <- .covariances_of_predictions(object, ..., verbose = verbose)
+  }
+  vcov_requested <- !is.null(list(...)[["vcov"]]) && !isTRUE(list(...)[["vcov"]])
+  if (vcov_requested && verbose && (test == "contrast" || is.null(covariances))) {
+    insight::format_alert("The standard errors of these predictions do not consider the argument `vcov`.")
+  }
+  se_marginal_means <- .se_marginal_means(object)
 
   # we now need to get the model object
   object <- .get_model_object(object)
@@ -68,7 +81,13 @@
   # need to check whether scale is always correct
 
   # for non-Gaussian models, we need to adjust the standard errors
-  if (!minfo$is_linear && !minfo$is_bayesian && !is_latent && type != "simulate") {
+  adjust_std_error <- !minfo$is_linear && !minfo$is_bayesian && !is_latent && type != "simulate"
+  if (adjust_std_error && !is.null(se_marginal_means)) {
+    predictions$std.error <- se_marginal_means
+    if (!is.null(covariances)) {
+      predictions$std.error <- predictions$std.error * covariances$se_ratio
+    }
+  } else if (adjust_std_error) {
     # zero-inflated models? If so, we need to find the correct prediction type
     # since we allow predictions / comparisons for the different model parts
     if (minfo$is_zero_inflated) {
@@ -122,11 +141,17 @@
       all = TRUE
     )
     predictions$std.error <- preds_with_se$se_prob
+    # `predict()` ignores a covariance matrix that was requested by the user
+    if (!is.null(covariances)) {
+      predictions$std.error <- predictions$std.error * covariances$se_ratio
+    }
   } else {
-    # for linear models, we don't need adjustment of standard errors
-    vcov_matrix <- NULL
-    # ...unless the response was back-transformed, then predictions are on the
-    # response scale, while standard errors are still on the transformed scale
+    if (!is.null(covariances)) {
+      predictions$std.error <- covariances$std_error
+    }
+    # for linear models, we don't need adjustment of standard errors, unless the
+    # response was back-transformed. Then predictions are on the response scale,
+    # while standard errors are still on the transformed scale
     if (back_transform) {
       predictions$std.error <- .se_back_transformed(
         object,
@@ -137,14 +162,19 @@
     }
   }
 
+  # some models have no standard errors, or none were requested with `ci_level = NA`
+  if (is.null(predictions$std.error)) {
+    insight::format_error("Could not extract standard errors from predictions.")
+  }
+
   # check for valid by-variable
   by <- .validate_by_argument(by, predictions)
 
   # compute contrasts or comparisons
   out <- switch(test,
     contrast = .compute_contrasts(predictions, df),
-    pairwise = .compute_comparisons(predictions, df, vcov_matrix, at_list, focal_terms, crit_factor),
-    interaction = .compute_interactions(predictions, df, vcov_matrix, at_list, focal_terms, crit_factor)
+    pairwise = .compute_comparisons(predictions, df, covariances$correlation, at_list, focal_terms, crit_factor),
+    interaction = .compute_interactions(predictions, df, covariances$correlation, at_list, focal_terms, crit_factor)
   )
 
   # for pairwise comparisons, we may have comparisons inside one level when we
@@ -226,7 +256,7 @@
 
 
 # pairwise comparisons ----------------------------------------------------
-.compute_comparisons <- function(predictions, df, vcov_matrix, at_list, focal_terms, crit_factor) {
+.compute_comparisons <- function(predictions, df, correlation, at_list, focal_terms, crit_factor) {
   # pairwise comparisons are a bit more complicated, as we need to create
   # pairwise combinations of the levels of the focal terms.
 
@@ -284,26 +314,9 @@
       paste(pairs_data[[1]][i, j], pairs_data[[2]][i, j], sep = "-")
     })))
     colnames(result) <- focal_terms
-    # we then add the contrast and the standard error. for linear models, the
-    # SE is sqrt(se1^2 + se2^2).
+    # we then add the contrast and the standard error
     result$Contrast <- predicted1 - predicted2
-    # sum of squared standard errors
-    sum_se_squared <- predictions$std.error[pos1]^2 + predictions$std.error[pos2]^2
-    # for non-Gaussian models, we subtract the covariance of the two predictions
-    # but only if the vcov_matrix is not NULL and has the correct dimensions
-    correct_row_dims <- nrow(vcov_matrix) > 0 && all(nrow(vcov_matrix) >= which(pos1))
-    correct_col_dims <- ncol(vcov_matrix) > 0 && all(ncol(vcov_matrix) >= which(pos2))
-    if (is.null(vcov_matrix) || !correct_row_dims || !correct_col_dims) {
-      vcov_sub <- 0
-    } else {
-      vcov_sub <- vcov_matrix[which(pos1), which(pos2)]^2
-    }
-    # Avoid negative values in sqrt()
-    if (vcov_sub >= sum_se_squared) {
-      result$std.error <- sqrt(sum_se_squared)
-    } else {
-      result$std.error <- sqrt(sum_se_squared - vcov_sub)
-    }
+    result$std.error <- .contrast_std_error(pos1 - pos2, predictions$std.error, correlation)
     result
   }))
   # add CI and p-values
@@ -316,7 +329,7 @@
 
 
 # interaction contrasts  ----------------------------------------------------
-.compute_interactions <- function(predictions, df, vcov_matrix, at_list, focal_terms, crit_factor) {
+.compute_interactions <- function(predictions, df, correlation, at_list, focal_terms, crit_factor) {
   ## TODO: interaction contrasts currently only work for two focal terms
   if (length(focal_terms) != 2) {
     msg <- "Interaction contrasts currently only work for two focal terms."
@@ -392,31 +405,10 @@
         stringsAsFactors = FALSE
       )
       colnames(result) <- focal_terms
-      # we then add the contrast and the standard error. for linear models, the
-      # SE is sqrt(se1^2 + se2^2)
+      # we then add the contrast and the standard error
       result$Contrast <- predicted1 - predicted2
-      sum_se_squared <- sum(
-        predictions$std.error[pos_1a]^2, predictions$std.error[pos_1b]^2,
-        predictions$std.error[pos_2a]^2, predictions$std.error[pos_2b]^2
-      )
-      # for non-Gaussian models, we subtract the covariance of the two predictions
-      # but only if the vcov_matrix is not NULL and has the correct dimensions
-      correct_row_dims <- nrow(vcov_matrix) > 0 && all(nrow(vcov_matrix) >= which(pos_1a)) && all(nrow(vcov_matrix) >= which(pos_2a)) # nolint
-      correct_col_dims <- ncol(vcov_matrix) > 0 && all(ncol(vcov_matrix) >= which(pos_1b)) && all(ncol(vcov_matrix) >= which(pos_2b)) # nolint
-      if (is.null(vcov_matrix) || !correct_row_dims || !correct_col_dims) {
-        vcov_sub <- 0
-      } else {
-        vcov_sub <- sum(
-          vcov_matrix[which(pos_1a), which(pos_1b)]^2,
-          vcov_matrix[which(pos_2a), which(pos_2b)]^2
-        )
-      }
-      # Avoid negative values in sqrt()
-      if (vcov_sub >= sum_se_squared) {
-        result$std.error <- sqrt(sum_se_squared)
-      } else {
-        result$std.error <- sqrt(sum_se_squared - vcov_sub)
-      }
+      contrast_weights <- pos_1a - pos_1b - pos_2a + pos_2b
+      result$std.error <- .contrast_std_error(contrast_weights, predictions$std.error, correlation)
       result
     }))
   }))
@@ -426,6 +418,122 @@
   out$statistic <- out$Contrast / out$std.error
   out$p.value <- 2 * stats::pt(abs(out$statistic), df = df, lower.tail = FALSE)
   out
+}
+
+
+# standard error of a weighted sum of predictions. Without correlations,
+# predictions are assumed to be independent. Contrasts that are zero for each value
+# of the coefficients have no standard error, e.g. interactions in additive models.
+.contrast_std_error <- function(weights, std_error, correlation = NULL) {
+  used <- weights != 0
+  x <- weights[used] * std_error[used]
+  if (is.null(correlation)) {
+    return(sqrt(sum(x^2)))
+  }
+  variance <- sum(x * (correlation[used, used] %*% x))
+  if (isTRUE(variance > 1e-14 * sum(x^2))) sqrt(variance) else NA_real_
+}
+
+
+# Correlations of the predictions. The delta method does not change correlations,
+# so they are the same for predictions on the link scale and the response scale.
+.covariances_of_predictions <- function(object, vcov = NULL, vcov_args = NULL, verbose = TRUE, ...) {
+  # `vcov()` returns the covariance matrix of the linear predictor for the population
+  # level of the conditional component. It does not include the covariances between
+  # levels of random effects, or the zero-inflation component ("zero_inflated", "zi_prob")
+  model <- .get_model_object(object)
+  type <- attributes(object)$type
+  random_effects <- insight::find_random(model, split_nested = TRUE, flatten = TRUE)
+  if (!identical(type, "random")) {
+    # fixed effects can also be part of nested random effects, e.g. in split-plot designs
+    fixed_effects <- insight::find_predictors(model, effects = "fixed", component = "conditional", flatten = TRUE)
+    random_effects <- setdiff(random_effects, fixed_effects)
+  }
+  is_zero_inflation <- isTRUE(startsWith(as.character(type), "z"))
+  if (is_zero_inflation || any(.clean_terms(attributes(object)$original.terms) %in% random_effects)) {
+    return(NULL)
+  }
+
+  get_covariances <- function(...) .safe(stats::vcov(object, ..., verbose = FALSE))
+  object_vcov <- attributes(object)$vcov
+  covariances <- get_covariances(vcov = object_vcov)
+  # predictions with other standard errors, such as marginal means, are not described
+  # by this matrix. For `glmer()` models, `predict()` uses an approximation of `vcov()`
+  # with standard errors that differ by some percent
+  std_error <- object$std.error
+  if (is.null(covariances) || length(std_error) != nrow(covariances)) {
+    return(NULL)
+  }
+  tolerance <- if (inherits(model, "glmerMod")) 0.1 else 1e-3
+  difference <- abs(sqrt(diag(covariances)) - std_error)
+  if (!isTRUE(all(difference <= tolerance * std_error + 1e-8 * max(std_error)))) {
+    return(NULL)
+  }
+
+  # did the user request another covariance matrix for predictions or contrasts?
+  model_covariances <- if (is.null(object_vcov)) covariances else get_covariances()
+  if (is.null(model_covariances)) {
+    return(NULL)
+  }
+  if (!is.null(vcov) && !isTRUE(vcov)) {
+    covariances <- get_covariances(vcov = vcov, vcov_args = vcov_args)
+    # e.g. "HC3" is not defined for factor levels with one observation
+    if (is.null(covariances)) {
+      if (verbose) {
+        insight::format_alert("Could not compute standard errors for the covariance matrix in argument `vcov`.")
+      }
+      covariances <- NA * model_covariances
+    }
+  }
+
+  variances <- diag(covariances)
+  model_variances <- diag(model_covariances)
+  # robust variances are zero for factor levels with one observation. Due to rounding,
+  # these are small positive or negative values
+  variances[which(abs(variances) < 1e-8 * model_variances)] <- 0
+  # other negative variances are possible for two-way clusters
+  variances[which(variances < 0)] <- NA
+  se <- sqrt(variances)
+  se_ratio <- se / sqrt(model_variances)
+  correlation <- covariances / outer(se, se)
+  # standard errors can be zero, e.g. at the origin of models without intercept
+  is_zero <- which(se == 0)
+  se_ratio[which(model_variances == 0)] <- 1
+  correlation[is_zero, ] <- 0
+  correlation[, is_zero] <- 0
+  list(correlation = correlation, std_error = se, se_ratio = se_ratio)
+}
+
+
+# Marginal means of non-Gaussian models are averages over the levels of other factors, while
+# `predict()` returns standard errors for the reference levels. So the standard errors of the
+# marginal means are transformed to the response scale (delta method). Returns `NULL` if they
+# are not on the scale of the linear predictor.
+.se_marginal_means <- function(object) {
+  if (!identical(attributes(object)$margin, "marginalmeans") || is.null(object$conf.low)) {
+    return(NULL)
+  }
+  .safe({
+    model <- .get_model_object(object)
+    link_function <- insight::link_function(model)
+    width <- suppressWarnings(link_function(object$conf.high) - link_function(object$conf.low))
+    crit_values <- abs(width) / (2 * object$std.error)
+    # confidence intervals are based on the normal or the t distribution. The degrees of
+    # freedom of the package "effects" can differ from those of the object
+    dof <- min(attributes(object)$df, insight::get_df(model, type = "residual"))
+    ci <- (1 + attributes(object)$ci_level) / 2
+    expected <- c(stats::qnorm(ci), stats::qt(ci, df = dof))
+    if (isTRUE(all(crit_values > 0.999 * min(expected) & crit_values < 1.001 * max(expected)))) {
+      object$std.error * .derivative(insight::link_inverse(model), link_function(object$predicted))
+    }
+  })
+}
+
+
+# absolute value of the first derivative
+.derivative <- function(f, x) {
+  h <- 1e-6 * pmax(1, abs(x))
+  abs(f(x + h) - f(x - h)) / (2 * h)
 }
 
 
@@ -451,10 +559,9 @@
   if (not_transformed || !isTRUE(all.equal(back_transform(untransformed), predicted))) {
     return(std_error)
   }
-  h <- 1e-6 * pmax(1, abs(untransformed))
-  derivative <- (back_transform(untransformed + h) - back_transform(untransformed - h)) / (2 * h)
+  derivative <- .derivative(back_transform, untransformed)
   if (anyNA(derivative)) {
     return(std_error)
   }
-  abs(derivative) * std_error
+  derivative * std_error
 }

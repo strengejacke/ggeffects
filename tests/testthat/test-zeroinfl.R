@@ -242,3 +242,69 @@ test_that("pscl, predictions without CI if simulation returns a warning", {
   expect_true(all(is.na(out$conf.low)))
   expect_false(anyNA(out$predicted))
 })
+
+test_that("ggpredict, zeroinfl and hurdle, character and factor predictors agree", {
+  # character predictors are sorted by `model.matrix()`, the data grid keeps
+  # the order of appearance ("yes" before "no")
+  d <- Salamanders
+  d$mined_chr <- as.character(d$mined)
+  for (fun in list(pscl::zeroinfl, pscl::hurdle)) {
+    m_fct <- fun(count ~ mined | mined, dist = "poisson", data = d)
+    m_chr <- fun(count ~ mined_chr | mined_chr, dist = "poisson", data = d)
+    for (type in c("fixed", "zi_prob", "zero_inflated")) {
+      set.seed(1)
+      out_fct <- as.data.frame(suppressMessages(
+        ggpredict(m_fct, "mined", type = type, verbose = FALSE)
+      ))
+      set.seed(1)
+      out_chr <- as.data.frame(suppressMessages(
+        ggpredict(m_chr, "mined_chr", type = type, verbose = FALSE)
+      ))
+      out_fct <- out_fct[order(as.character(out_fct$x)), ]
+      out_chr <- out_chr[order(as.character(out_chr$x)), ]
+      tol <- if (type == "zero_inflated") 0.1 else 1e-3
+      expect_false(anyNA(out_chr$conf.low))
+      expect_equal(out_chr$predicted, out_fct$predicted, tolerance = 1e-3)
+      expect_equal(out_chr$conf.low, out_fct$conf.low, tolerance = tol)
+      expect_equal(out_chr$conf.high, out_fct$conf.high, tolerance = tol)
+    }
+  }
+})
+
+test_that("ggpredict, zeroinfl, standard errors with character predictor held constant", {
+  # "narrow" is the most common value and the reference level
+  d <- Salamanders
+  d$mined_chr <- as.character(d$mined)
+  d$cover_chr <- ifelse(d$cover > 1, "wide", "narrow")
+  m <- pscl::zeroinfl(count ~ mined_chr + cover_chr | mined_chr, dist = "poisson", data = d)
+  out <- suppressMessages(ggpredict(m, "mined_chr", verbose = FALSE))
+  newdata <- data.frame(
+    mined_chr = factor(as.character(out$x), levels = c("no", "yes")),
+    cover_chr = factor("narrow", levels = c("narrow", "wide"))
+  )
+  X <- stats::model.matrix(~ mined_chr + cover_chr, newdata)
+  count_coef <- startsWith(rownames(stats::vcov(m)), "count_")
+  V <- stats::vcov(m)[count_coef, count_coef]
+  expect_equal(out$std.error, sqrt(rowSums((X %*% V) * X)), tolerance = 1e-6, ignore_attr = TRUE)
+})
+
+test_that("pscl, standard errors use the basis of poly(), ns() and scale() from the model data", {
+  set.seed(123)
+  d <- data.frame(x = rnorm(300), z = rnorm(300), exposure = runif(300, 1, 4))
+  d$count <- rpois(300, exp(0.5 + 0.3 * d$x)) * rbinom(300, 1, 0.8)
+  for (term in c("poly(x, 2)", "splines::ns(x, 3)", "scale(x)", "poly(x, 2) + offset(log(exposure))")) {
+    f <- stats::as.formula(paste("count ~ z +", term, "| 1"))
+    for (fit in list(pscl::zeroinfl, pscl::hurdle)) {
+      model <- fit(f, data = d)
+      out <- ggpredict(model, "x [0,1]", verbose = FALSE)
+      mf <- stats::model.frame(
+        stats::delete.response(model$terms$full),
+        data.frame(x = 0:1, z = mean(d$z), exposure = 1)
+      )
+      X <- stats::model.matrix(stats::delete.response(model$terms$count), mf)
+      count_model <- startsWith(colnames(vcov(model)), "count_")
+      V <- vcov(model)[count_model, count_model]
+      expect_equal(out$std.error, sqrt(rowSums((X %*% V) * X)), tolerance = 1e-6, ignore_attr = TRUE)
+    }
+  }
+})
