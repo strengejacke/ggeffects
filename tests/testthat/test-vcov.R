@@ -280,6 +280,20 @@ test_that("rows of vcov() are in the order of the predictions", {
 })
 
 
+test_that("rows of vcov() match subsets of predictions, and predictions in any order", {
+  d_unbalanced <- CO2[-(1:5), ]
+  m <- lm(uptake ~ conc * Type * Treatment, data = d_unbalanced)
+  out <- ggpredict(m, c("Type", "Treatment", "conc [235,635]"))
+  for (i in list(out[2:5, ], out[order(-out$predicted), ], out[out$x == "Quebec", ])) {
+    expect_equal(sqrt(diag(vcov(i))), i$std.error, tolerance = 1e-6, ignore_attr = TRUE)
+  }
+  # predictions are sorted by the third before the second term
+  skip_if_not_installed("effects")
+  out <- ggeffect(m, c("Type", "Treatment", "conc [235,635]"))
+  expect_equal(sqrt(diag(vcov(out))), out$std.error, tolerance = 1e-6, ignore_attr = TRUE)
+})
+
+
 test_that("rows of vcov() are in the order of the predictions, value labels", {
   skip_if_not_installed("haven")
   skip_if_not_installed("sjlabelled")

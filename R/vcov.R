@@ -261,30 +261,31 @@ vcov.ggeffects <- function(object,
 }
 
 
-# Sort a data grid like the predictions. These are sorted by the first two focal terms.
-# The order of the other focal terms differs between models, so we use the order in
-# the predictions.
+# Sort a data grid like the predictions. The order of the predictions differs between
+# functions and models. Predictions can also be a subset, or be sorted by the user, so
+# we match the values of all focal terms.
 .sort_like_predictions <- function(newdata, predictions, focal_terms) {
-  other_terms <- focal_terms[-(1:2)]
-  if (length(other_terms)) {
-    grid_values <- lapply(newdata[other_terms], function(i) droplevels(as.factor(i)))
-    prediction_values <- lapply(
-      c("facet", "panel", "grid")[seq_along(other_terms)],
-      function(i) droplevels(as.factor(predictions[[i]]))
-    )
-    for (i in seq_along(other_terms)) {
-      # numeric variables can have value labels instead of values in the predictions
-      if (
-        !all(levels(grid_values[[i]]) %in% levels(prediction_values[[i]])) &&
-          nlevels(grid_values[[i]]) == nlevels(prediction_values[[i]])
-      ) {
-        levels(prediction_values[[i]]) <- levels(grid_values[[i]])
-      }
+  columns <- c("x", "group", "facet", "panel", "grid")[seq_along(focal_terms)]
+  grid_values <- lapply(newdata[focal_terms], function(i) droplevels(as.factor(i)))
+  prediction_values <- lapply(columns, function(i) droplevels(as.factor(predictions[[i]])))
+  for (i in seq_along(focal_terms)) {
+    # numeric variables can have value labels instead of values in the predictions
+    if (
+      !all(levels(prediction_values[[i]]) %in% levels(grid_values[[i]])) &&
+        nlevels(prediction_values[[i]]) == nlevels(grid_values[[i]])
+    ) {
+      levels(prediction_values[[i]]) <- levels(grid_values[[i]])
     }
-    combine <- function(i) do.call(paste, c(unname(i), sep = "|"))
-    row_order <- order(match(combine(grid_values), combine(prediction_values)))
-    newdata <- newdata[row_order, , drop = FALSE]
   }
+  combine <- function(i) do.call(paste, c(unname(i), sep = "|"))
+  grid_values <- combine(grid_values)
+  prediction_values <- combine(prediction_values)
+
+  if (all(prediction_values %in% grid_values)) {
+    position <- match(grid_values, prediction_values)
+    return(newdata[order(position, na.last = NA), , drop = FALSE])
+  }
+  # most predictions are sorted by the first two focal terms
   for (i in rev(utils::head(focal_terms, 2))) {
     newdata <- newdata[order(newdata[[i]]), , drop = FALSE]
   }

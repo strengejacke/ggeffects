@@ -59,9 +59,10 @@
 * `vcov()` for predictions returned too few rows and columns when a grouping
   variable of a mixed model was a focal term. The rows did not match the
   predictions when `terms` listed the values of the third or fourth focal term
-  in descending order (like `"x [3, 1]"`). The matrix now has one row and one
-  column for each combination of the focal terms, in the order of the
-  predictions.
+  in descending order (like `"x [3, 1]"`), for `ggeffect()` with three focal
+  terms, and for predictions that were sorted by the user. For subsets of
+  predictions, it had the rows of all predictions. The matrix now has one row
+  and one column for each prediction, in the order of the predictions.
 
 * `ggpredict()` returned no confidence intervals when `vcov` was a matrix and the
   model had aliased coefficients.
