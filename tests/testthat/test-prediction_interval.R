@@ -111,3 +111,12 @@ test_that("ggemmeans prediction interval, rms", {
     expect_equal(out$conf.high, expected[, "upr"], tolerance = 1e-4, ignore_attr = TRUE)
   }
 })
+
+test_that("ggemmeans, standard errors of prediction intervals without limits", {
+  skip_if_not_installed("emmeans")
+  m <- lm(mpg ~ wt, data = mtcars)
+  out1 <- ggemmeans(m, "wt [2,3]", interval = "prediction")
+  out2 <- ggemmeans(m, "wt [2,3]", interval = "prediction", ci_level = NA)
+  expect_equal(out2$std.error, out1$std.error, tolerance = 1e-6)
+  expect_null(out2$conf.low)
+})

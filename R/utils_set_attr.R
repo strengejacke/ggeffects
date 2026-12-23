@@ -59,8 +59,10 @@
   attr(data, "untransformed_predictions") <- untransformed_predictions
   attr(data, "standard_error") <- data$std.error
   if (is.null(standard_error_scale)) {
-    # simulated zero-inflated predictions have standard errors on the response scale
-    is_simulated <- isTRUE(model_info$is_zero_inflated) && isTRUE(startsWith(type, "zero_inflated"))
+    # simulated zero-inflated predictions have standard errors on the response scale.
+    # Models from package "pscl" have no random effects and return the count component
+    simulated_types <- c("zero_inflated", if (!inherits(model, c("zeroinfl", "hurdle"))) "zero_inflated_random")
+    is_simulated <- isTRUE(model_info$is_zero_inflated) && isTRUE(type %in% simulated_types)
     standard_error_scale <- if (is_simulated) "response" else "link"
   }
   attr(data, "standard_error_scale") <- standard_error_scale

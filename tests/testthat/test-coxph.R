@@ -73,10 +73,17 @@ test_that("ggpredict and ggemmeans, vcov with other order or size, and predictio
   V <- vcov(m1)
   out <- ggpredict(m1, "age [50,75]", vcov = V)
   expect_equal(ggpredict(m1, "age [50,75]", vcov = V[4:1, 4:1])$std.error, out$std.error, tolerance = 1e-6)
+  rownames(V) <- NULL
+  expect_equal(ggpredict(m1, "age [50,75]", vcov = V)$std.error, out$std.error, tolerance = 1e-6)
   # predictions without intervals if the matrix has another size
   expect_message(out2 <- ggpredict(m1, "age [50,75]", vcov = V[1:2, 1:2]), regex = "Could not compute")
   expect_equal(out2$predicted, out$predicted, tolerance = 1e-6)
   expect_null(out2$conf.low)
+  # predictions without intervals consider the offset
+  lung_offset <- transform(lung2, risk = seq_along(age) / 100)
+  m <- survival::coxph(survival::Surv(time, status) ~ age + offset(risk), data = lung_offset)
+  out <- ggpredict(m, "age [50,75]", ci_level = NA)
+  expect_equal(out$predicted, ggpredict(m, "age [50,75]")$predicted, tolerance = 1e-6)
   # no prediction intervals for hazard ratios
   skip_if_not_installed("emmeans")
   out1 <- ggemmeans(m1, "age [50,75]", interval = "prediction")

@@ -49,7 +49,8 @@
 
   # there are no prediction intervals for these probabilities, and for hazard ratios
   prediction_interval <- identical(interval, "prediction") && !is_probability && !inherits(model, "coxph")
-  if (!is.null(ci_level) && !is.na(ci_level) && (prediction_interval || inherits(model, "multinom"))) {
+  has_ci <- !is.null(ci_level) && !is.na(ci_level)
+  if (prediction_interval || (has_ci && inherits(model, "multinom"))) {
     # compute intervals on the link-scale
     std_error <- fitfram$std.error
     if (response_scale) {
@@ -61,8 +62,10 @@
       fitfram$std.error <- std_error
       response_scale <- FALSE
     }
-    fitfram$conf.low <- li(lf(fitfram$predicted) - tcrit * std_error)
-    fitfram$conf.high <- li(lf(fitfram$predicted) + tcrit * std_error)
+    if (has_ci) {
+      fitfram$conf.low <- li(lf(fitfram$predicted) - tcrit * std_error)
+      fitfram$conf.high <- li(lf(fitfram$predicted) + tcrit * std_error)
+    }
   }
 
   attr(fitfram, "standard_error_scale") <- if (response_scale) "response" else "link"

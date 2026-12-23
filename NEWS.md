@@ -61,8 +61,8 @@
 * `pool_predictions()` pools zero-inflation probabilities on the logit scale, and
   does not transform predictions on the latent or link-scale. It used the link
   function of the (conditional) model for these predictions. It failed for hazard
-  ratios of *coxph* models above 1, and for *multinom* models with more than two
-  response levels.
+  ratios of *coxph* models above 1, and with recent versions of *insight* for
+  *multinom* models with more than two response levels.
 
 * `ggemmeans(interval = "prediction")` added the residual standard deviation to
   the limits of the confidence intervals, so prediction intervals were too wide.
@@ -79,7 +79,8 @@
   computed standard errors for another reference than the predictions, so
   intervals were far too wide. With `vcov`, standard errors on the log scale were
   added to the hazard ratios. There are no prediction intervals for hazard
-  ratios, so `interval = "prediction"` returns confidence intervals.
+  ratios, so `interval = "prediction"` returns confidence intervals. Offsets were
+  ignored if `ci_level = NA`.
 
 * `ggemmeans()` failed for *betareg* models with a response like `I(y / 100)`.
 

@@ -139,8 +139,8 @@ get_predictions_coxph <- function(model,
   # reference as the predictions
   if (!is.null(vcov)) {
     vcm <- .safe(.get_variance_covariance_matrix(model, vcov, vcov_args))
-    params <- names(stats::coef(model))
-    if (!is.null(colnames(vcm)) && all(params %in% colnames(vcm))) {
+    params <- match(names(stats::coef(model)), colnames(vcm))
+    if (!is.null(vcm) && !anyNA(params)) {
       vcm <- vcm[params, params, drop = FALSE]
     }
     if (is.null(vcm) || !identical(dim(vcm), dim(model$var)) || anyNA(vcm)) {
@@ -153,18 +153,18 @@ get_predictions_coxph <- function(model,
     }
   }
 
+  # `predict()` ignores offsets in new data if no standard errors are requested
   prdat <- stats::predict(
     model,
     newdata = data_grid,
     type = "lp",
-    se.fit = se,
+    se.fit = TRUE,
     ...
   )
+  # copy predictions
+  data_grid$predicted <- exp(as.vector(prdat$fit))
 
   if (se) {
-    # copy predictions
-    data_grid$predicted <- exp(prdat$fit)
-
     # calculate CI
     data_grid$conf.low <- exp(prdat$fit - tcrit * prdat$se.fit)
     data_grid$conf.high <- exp(prdat$fit + tcrit * prdat$se.fit)
@@ -174,9 +174,6 @@ get_predictions_coxph <- function(model,
     # there are no prediction intervals for hazard ratios
     attr(data_grid, "prediction.interval") <- FALSE
   } else {
-    # copy predictions
-    data_grid$predicted <- exp(as.vector(prdat))
-
     # no CI
     data_grid$conf.low <- NA
     data_grid$conf.high <- NA

@@ -270,6 +270,11 @@ test_that("pool_predictions, scale of the standard errors from ggemmeans() and c
   expect_pooled(ggpredict(m, "temp"))
   m <- MASS::polr(rating ~ temp, data = wine, Hess = TRUE)
   expect_pooled(ggemmeans(m, "temp"))
+  # predictions on the latent scale are not transformed
+  out <- ggemmeans(m, "temp", latent = TRUE)
+  pooled <- pool_predictions(list(out, out, out))
+  expect_equal(pooled$predicted, out$predicted, tolerance = 1e-4)
+  expect_equal(pooled$conf.low, out$conf.low, tolerance = 0.02)
 
   # two and more response levels
   data(mtcars)
@@ -287,4 +292,48 @@ test_that("pool_predictions, scale of the standard errors from ggemmeans() and c
   m <- pscl::hurdle(art ~ fem, data = bioChemists)
   expect_pooled(ggemmeans(m, "fem"), "log")
   expect_identical(attributes(ggpredict(m, "fem", type = "zi_prob", verbose = FALSE))$link_function(2), log(2))
+})
+
+test_that("pool_predictions, scale of the standard errors from ggpredict()", {
+  # Without variation between imputations, pooling returns the intervals of the
+  # predictions, except for slightly reduced degrees of freedom
+  expect_pooled <- function(out, scale, tolerance = 0.01) {
+    expect_identical(attributes(out)$standard_error_scale, scale)
+    pooled <- suppressMessages(pool_predictions(list(out, out, out)))
+    expect_equal(pooled$conf.low, out$conf.low, tolerance = tolerance)
+    expect_equal(pooled$conf.high, out$conf.high, tolerance = tolerance)
+  }
+  skip_if_not_installed("pscl")
+  data("bioChemists", package = "pscl")
+  m <- pscl::zeroinfl(art ~ fem, data = bioChemists)
+  expect_pooled(ggpredict(m, "fem", type = "zero_inflated_random", verbose = FALSE), "link")
+
+  skip_if_not_installed("mclogit")
+  data("Transport", package = "mclogit")
+  m <- suppressMessages(mclogit::mclogit(cbind(resp, suburb) ~ distance + cost, data = Transport, trace = FALSE))
+  expect_pooled(ggpredict(m, "distance [1,4]", verbose = FALSE), "response")
+
+  skip_if_not_installed("GLMMadaptive")
+  data("Salamanders", package = "glmmTMB")
+  m <- GLMMadaptive::mixed_model(
+    count ~ mined + sample,
+    random = ~ 1 | site,
+    zi_fixed = ~mined,
+    data = Salamanders,
+    family = GLMMadaptive::zi.poisson()
+  )
+  set.seed(123)
+  # limits of these predictions are symmetric on the response scale
+  out <- ggpredict(m, "sample [1,2,3]", verbose = FALSE)
+  pooled <- pool_predictions(list(out, out, out))
+  expect_equal(pooled$std.error, out$std.error / out$predicted, tolerance = 1e-4)
+  out <- ggpredict(m, "sample [1,2,3]", type = "random", condition = c(count = 5), verbose = FALSE)
+  pooled <- pool_predictions(list(out, out, out))
+  expect_equal(pooled$std.error, out$std.error / out$predicted, tolerance = 1e-4)
+  expect_identical(attributes(ggpredict(m, "mined", type = "zi_prob", verbose = FALSE))$standard_error_scale, "link")
+
+  skip_if_not_installed("VGAM")
+  data("wine", package = "ordinal")
+  m <- VGAM::vglm(rating ~ temp, VGAM::cratio(link = "probitlink", parallel = TRUE), data = wine)
+  expect_pooled(ggpredict(m, "temp", verbose = FALSE), "link")
 })

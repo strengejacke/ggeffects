@@ -47,6 +47,11 @@
   } else if (isTRUE(model_info$is_multinomial)) {
     # the link functions of these models need the probabilities of all response levels
     link <- "logit"
+    # sequential models from package "VGAM", e.g. "probitlink(P[Y>j|Y>=j])"
+    vgam_link <- sub("link\\(.*$", "", model_info$link_function)
+    if (inherits(model, "vglm") && isTRUE(vgam_link %in% c("probit", "cauchit", "cloglog"))) {
+      link <- vgam_link
+    }
   } else if (inherits(model, "coxph") && !identical(margin, "marginalmeans") && !isTRUE(type == "survival")) {
     # hazard ratios and cumulative hazards
     link <- "log"
