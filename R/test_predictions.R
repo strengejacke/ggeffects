@@ -76,7 +76,10 @@
 #' second option, `engine = "ggeffects"`. However, this option offers less
 #' features as the default engine, `"emmeans"`. It can be faster in some cases,
 #' though, and works for comparing predicted random effects in mixed models, or
-#' predicted probabilities of the zero-inflation component.
+#' predicted probabilities of the zero-inflation component. If the covariances of
+#' the predictions are not available (see [`vcov()`]), e.g. for these two types of
+#' predictions or for marginal means, `engine = "ggeffects"` assumes that the
+#' predictions are independent.
 #' @param condition Named character vector, which indicates covariates that
 #' should be held constant at specific values, for instance
 #' `condition = c(covariate1 = 20, covariate2 = 5)`.

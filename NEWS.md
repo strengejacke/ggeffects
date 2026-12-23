@@ -9,6 +9,12 @@
 
 ## Bug fixes
 
+* `test_predictions(engine = "ggeffects")` ignored the covariances of the
+  predictions for linear models, and subtracted their squares for other models.
+  Standard errors of pairwise comparisons and interaction contrasts could be
+  several times too large. They now include the covariances, and they consider
+  the `vcov` argument.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

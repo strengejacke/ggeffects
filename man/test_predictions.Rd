@@ -131,7 +131,10 @@ of a predictor, or a data frame with custom contrasts (see also \code{test}). Th
 second option, \code{engine = "ggeffects"}. However, this option offers less
 features as the default engine, \code{"emmeans"}. It can be faster in some cases,
 though, and works for comparing predicted random effects in mixed models, or
-predicted probabilities of the zero-inflation component.}
+predicted probabilities of the zero-inflation component. If the covariances of
+the predictions are not available (see \code{\link[=vcov]{vcov()}}), e.g. for these two types of
+predictions or for marginal means, \code{engine = "ggeffects"} assumes that the
+predictions are independent.}
 }
 \value{
 A data frame containing predictions (e.g. for \code{test = NULL}),

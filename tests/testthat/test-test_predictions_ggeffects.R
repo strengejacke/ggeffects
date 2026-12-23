@@ -73,48 +73,7 @@ test_that("test_predictions, engine ggeffects, linear models", {
   out1 <- test_predictions(pr, engine = "ggeffects")
   out2 <- test_predictions(m, c("c161sex", "neg_c_7"), engine = "emmeans")
   expect_equal(out1$Contrast[1:2], out2$Contrast[1:2], tolerance = 1e-3)
-  expect_equal(
-    out1$conf.low,
-    c(
-      6.1644,
-      5.86451,
-      14.73015,
-      2.51274,
-      4.69154,
-      11.28046,
-      -3.62851,
-      5.29921,
-      -4.14491,
-      3.18193,
-      12.19047,
-      -6.30176,
-      2.00504,
-      2.28462,
-      9.13784
-    ),
-    tolerance = 1e-3
-  )
-  expect_equal(
-    attributes(out1)$standard_error,
-    c(
-      1.62161,
-      1.65229,
-      1.89761,
-      2.71915,
-      2.16782,
-      2.89225,
-      1.93083,
-      2.14453,
-      2.87483,
-      2.43774,
-      2.61026,
-      2.62943,
-      3.05993,
-      2.81282,
-      3.40259
-    ),
-    tolerance = 1e-3
-  )
+  expect_equal(sort(attributes(out1)$standard_error), sort(attributes(out2)$standard_error), tolerance = 1e-3)
 
   # difference-in-difference
   pr <- ggemmeans(m, c("c161sex", "neg_c_7"))
@@ -126,17 +85,8 @@ test_that("test_predictions, engine ggeffects, linear models", {
     test = "interaction"
   )
   expect_equal(out1$Contrast, out2$Contrast, tolerance = 1e-3)
-  expect_equal(
-    out1$conf.low,
-    c(-8.13332, -7.70486, -10.28511),
-    tolerance = 1e-3
-  )
-  ## FIXME: SEs are larger than for emmeans
-  expect_equal(
-    attributes(out1)$standard_error,
-    c(3.46306, 3.26221, 3.89597),
-    tolerance = 1e-3
-  )
+  expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-3)
+  expect_equal(attributes(out1)$standard_error, attributes(out2)$standard_error, tolerance = 1e-3)
 })
 
 
@@ -347,5 +297,141 @@ test_that("test_predictions, engine ggeffects, transformed response", {
     expect_equal(out$Contrast, ref$estimate, tolerance = 1e-4, ignore_attr = TRUE)
     expect_equal(out$conf.low, ref$lower.CL, tolerance = 1e-4, ignore_attr = TRUE)
     expect_equal(out$conf.high, ref$upper.CL, tolerance = 1e-4, ignore_attr = TRUE)
+  }
+})
+
+test_that("test_predictions, engine ggeffects, standard errors include covariances", {
+  set.seed(123)
+  n <- 200
+  contrast_data <- data.frame(
+    x = rnorm(n),
+    z = rnorm(n, 1),
+    f = factor(sample(c("a", "b", "c"), n, replace = TRUE)),
+    id = gl(20, 10)
+  )
+  eta <- 0.5 * contrast_data$x + c(0, 1, -0.5)[as.integer(contrast_data$f)]
+  contrast_data$y <- eta + rnorm(n) * exp(contrast_data$x / 2)
+  contrast_data$y_positive <- exp(contrast_data$y / 4)
+  contrast_data$binary <- rbinom(n, 1, plogis(eta))
+  contrast_data$count <- rpois(n, exp(1 + eta / 2))
+
+  # reference: standard errors of all pairwise differences with the delta method
+  contrast_se <- function(m, newdata, derivative, v = vcov(m)) {
+    X <- model.matrix(~ x * f + z, newdata)
+    gradient <- derivative(drop(X %*% coef(m))) * X
+    pairs <- utils::combn(nrow(newdata), 2)
+    differences <- gradient[pairs[1, ], ] - gradient[pairs[2, ], ]
+    unname(sqrt(diag(differences %*% v %*% t(differences))))
+  }
+  newdata <- expand.grid(x = c(-1, 1), f = c("a", "b", "c"), z = mean(contrast_data$z))
+  focal <- c("x [-1,1]", "f")
+  models <- list(
+    lm(y ~ x * f + z, data = contrast_data),
+    lm(log(y_positive) ~ x * f + z, data = contrast_data),
+    glm(binary ~ x * f + z, data = contrast_data, family = binomial()),
+    glm(count ~ x * f + z, data = contrast_data, family = poisson())
+  )
+  derivatives <- list(function(x) rep(1, length(x)), exp, dlogis, exp)
+  for (i in seq_along(models)) {
+    m <- models[[i]]
+    expected <- contrast_se(m, newdata, derivatives[[i]])
+    pr <- ggpredict(m, focal, verbose = FALSE)
+    out <- test_predictions(pr, engine = "ggeffects", verbose = FALSE)
+    expect_equal(sort(attributes(out)$standard_error), sort(expected), tolerance = 1e-3)
+
+    # interaction contrasts, emmeans returns them on the log scale for the second model
+    if (i != 2) {
+      pr_interaction <- ggpredict(m, rev(focal), verbose = FALSE)
+      out1 <- test_predictions(pr_interaction, engine = "ggeffects", test = "interaction", verbose = FALSE)
+      out2 <- test_predictions(pr_interaction, engine = "emmeans", test = "interaction", verbose = FALSE)
+      expect_equal(sort(attributes(out1)$standard_error), sort(attributes(out2)$standard_error), tolerance = 1e-3)
+    }
+
+    # user-defined covariance matrix, for predictions or for contrasts
+    v <- vcov(m) * 4
+    v[1, ] <- v[, 1] <- v[1, ] / 2
+    expected <- contrast_se(m, newdata, derivatives[[i]], v)
+    out <- test_predictions(ggpredict(m, focal, vcov = v, verbose = FALSE), engine = "ggeffects", verbose = FALSE)
+    expect_equal(sort(attributes(out)$standard_error), sort(expected), tolerance = 1e-3)
+    out <- test_predictions(pr, engine = "ggeffects", vcov = v, verbose = FALSE)
+    expect_equal(sort(attributes(out)$standard_error), sort(expected), tolerance = 1e-3)
+  }
+
+  # model without intercept, standard error is zero at the origin
+  m <- lm(y ~ 0 + x, data = contrast_data)
+  out <- test_predictions(ggpredict(m, "x [0,1]", verbose = FALSE), engine = "ggeffects", verbose = FALSE)
+  expect_equal(attributes(out)$standard_error, sqrt(vcov(m)[1, 1]), tolerance = 1e-4, ignore_attr = TRUE)
+
+  skip_if_not_installed("lme4")
+  # `predict()` approximates the covariance matrix, hence the higher tolerance
+  m <- suppressMessages(lme4::glmer(count ~ x + z + (1 | id), data = contrast_data, family = poisson()))
+  out <- test_predictions(ggpredict(m, "x [-1,1]", verbose = FALSE), engine = "ggeffects", verbose = FALSE)
+  X <- cbind(1, c(-1, 1), mean(contrast_data$z))
+  difference <- c(-1, 1) %*% (exp(drop(X %*% lme4::fixef(m))) * X)
+  expected <- sqrt(drop(difference %*% as.matrix(vcov(m)) %*% t(difference)))
+  expect_equal(attributes(out)$standard_error, expected, tolerance = 0.05)
+})
+
+test_that("test_predictions, engine ggeffects, covariances match the predictions", {
+  skip_if_not_installed("emmeans")
+  standard_error <- function(x, ...) {
+    out <- test_predictions(x, engine = "ggeffects", ..., verbose = FALSE)
+    attributes(out)$standard_error[order(abs(out$Contrast))]
+  }
+  data(iris)
+  m <- lm(Sepal.Width ~ Sepal.Length * Species, data = iris)
+  pr <- ggpredict(m, c("Sepal.Length [5,6]", "Species"))
+  # other order of the predictions
+  expect_equal(standard_error(pr[order(-pr$predicted), ]), standard_error(pr), tolerance = 1e-6)
+  # interaction contrasts of additive models are zero for all coefficients
+  m1 <- lm(Sepal.Width ~ Sepal.Length + Species, data = iris)
+  out <- test_predictions(
+    ggpredict(m1, c("Sepal.Length [5,6]", "Species")),
+    engine = "ggeffects",
+    test = "interaction"
+  )
+  expect_equal(out$Contrast, c(0, 0, 0), tolerance = 1e-10)
+  expect_identical(out$p.value, rep(NA_real_, 3))
+  # response with small values, averaged predictions have other standard errors
+  iris$small <- iris$Sepal.Width / 10000
+  iris$size <- cut(iris$Petal.Length, c(0, 4.5, 7), labels = c("small", "large"))
+  m2 <- lm(small ~ size * Sepal.Length, data = iris)
+  pr2 <- predict_response(m2, "size", margin = "empirical")
+  expect_equal(standard_error(pr2), sqrt(sum(pr2$std.error^2)), tolerance = 1e-4)
+  # tests of single predictions ignore `vcov`, like their confidence intervals
+  out <- test_predictions(pr, engine = "ggeffects", test = NULL, vcov = "HC3")
+  expect_equal(attributes(out)$standard_error, pr$std.error, tolerance = 1e-6)
+  # no standard errors
+  expect_error(
+    test_predictions(ggpredict(m, "Species", ci_level = NA), engine = "ggeffects"),
+    regex = "Could not extract standard errors"
+  )
+
+  skip_if_not_installed("lme4")
+  skip_if_not_installed("nlme")
+  # split-plot design, the focal term is also part of the random effects
+  data(Oats, package = "nlme")
+  m <- lme4::lmer(yield ~ Variety + nitro + (1 | Block:Variety) + (1 | Block), data = Oats)
+  pr <- ggpredict(m, "Variety")
+  difference <- c(0, 1, 0, 0)
+  expect_equal(standard_error(pr)[1], sqrt(drop(difference %*% as.matrix(vcov(m)) %*% difference)), tolerance = 1e-3)
+})
+
+test_that("test_predictions, engine ggeffects, robust variances of zero", {
+  skip_if_not_installed("sandwich")
+  pairs_of_levels <- utils::combn(6, 2)
+  grid <- cbind(1, rbind(0, diag(5)))
+  contrasts <- grid[pairs_of_levels[1, ], ] - grid[pairs_of_levels[2, ], ]
+  for (i in 1:5) {
+    # the first four levels have one observation. The difference between two of these
+    # levels has no robust variance
+    set.seed(i)
+    single_data <- data.frame(level = factor(c(1:4, rep(5:6, c(3, 8)))), y = rnorm(15, 100, 30))
+    m <- lm(y ~ level, data = single_data)
+    variance <- rowSums((contrasts %*% sandwich::vcovHC(m, type = "HC1")) * contrasts)
+    no_variance <- pairs_of_levels[2, ] < 5
+    expected <- ifelse(no_variance, NA, sqrt(abs(variance)))
+    out <- suppressWarnings(test_predictions(ggpredict(m, "level"), engine = "ggeffects", vcov = "HC1"))
+    expect_equal(attributes(out)$standard_error, expected, tolerance = 1e-5, ignore_attr = TRUE)
   }
 })
