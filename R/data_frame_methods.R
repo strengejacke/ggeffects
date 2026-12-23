@@ -30,6 +30,8 @@ as.data.frame.ggeffects <- function(x,
     position <- match(colnames(x), c("x", "group", "facet", "panel", "grid"))
     is_focal <- !is.na(position) & position <= length(focal)
     colnames(x)[is_focal] <- focal[position[is_focal]]
+    # the column "group" is not used if there is only one focal term
+    x <- x[is_focal | !colnames(x) %in% focal]
     if ("response.level" %in% colnames(x) && !is.null(resp)) {
       colnames(x)[colnames(x) == "response.level"] <- resp
     }

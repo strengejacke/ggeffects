@@ -377,4 +377,11 @@ test_that("test_predictions, engine ggeffects, focal term named group", {
   out <- test_predictions(pr, engine = "ggeffects")
   expect_identical(out$group, c("2-2", "2-3", "2-3", "2-3", "3-2", "3-3"))
   expect_equal(out$Contrast[1], pr$predicted[1] - pr$predicted[2], tolerance = 1e-6)
+  # one focal term
+  m <- glm(vs ~ group, data = mtcars, family = binomial())
+  pr <- ggpredict(m, "group [2,3]")
+  out <- as.data.frame(pr, terms_to_colnames = TRUE)
+  expect_named(out, c("group", "predicted", "std.error", "conf.low", "conf.high"))
+  out <- test_predictions(pr, engine = "ggeffects")
+  expect_equal(out$Contrast, pr$predicted[1] - pr$predicted[2], tolerance = 1e-6)
 })
