@@ -366,3 +366,15 @@ test_that("test_predictions, engine ggeffects, four focal terms", {
   p2 <- pr$predicted[pr$x == "a2" & pr$group == "b2" & pr$facet == "c2" & pr$panel == "e2"]
   expect_equal(out$Contrast[key], p1 - p2, tolerance = 1e-6)
 })
+
+test_that("test_predictions, engine ggeffects, focal term named group", {
+  data(mtcars)
+  mtcars$group <- mtcars$wt
+  m <- lm(mpg ~ group * hp, data = mtcars)
+  pr <- ggpredict(m, c("group [2,3]", "hp [100,200]"))
+  out <- as.data.frame(pr, terms_to_colnames = TRUE)
+  expect_named(out, c("group", "predicted", "std.error", "conf.low", "conf.high", "hp"))
+  out <- test_predictions(pr, engine = "ggeffects")
+  expect_identical(out$group, c("2-2", "2-3", "2-3", "2-3", "3-2", "3-3"))
+  expect_equal(out$Contrast[1], pr$predicted[1] - pr$predicted[2], tolerance = 1e-6)
+})

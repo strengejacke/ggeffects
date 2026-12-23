@@ -25,11 +25,11 @@ as.data.frame.ggeffects <- function(x,
 
   # rename columns
   if (terms_to_colnames) {
-    # "x", "group", "facet", "panel" and "grid" hold the first to fifth focal term
-    slots <- c("x", "group", "facet", "panel", "grid")
-    for (i in seq_len(min(length(focal), length(slots)))) {
-      colnames(x)[colnames(x) == slots[i]] <- focal[i]
-    }
+    # "x", "group", "facet", "panel" and "grid" hold the first to fifth focal term.
+    # Rename all columns at once, because a focal term can be named "group" or "facet"
+    position <- match(colnames(x), c("x", "group", "facet", "panel", "grid"))
+    is_focal <- !is.na(position) & position <= length(focal)
+    colnames(x)[is_focal] <- focal[position[is_focal]]
     if ("response.level" %in% colnames(x) && !is.null(resp)) {
       colnames(x)[colnames(x) == "response.level"] <- resp
     }
