@@ -113,6 +113,14 @@ vcov.ggeffects <- function(object,
   original_terms <- .clean_terms(original_terms)
 
   newdata <- .sort_like_predictions(newdata, object, original_terms)
+  if (is.null(newdata)) {
+    if (verbose) {
+      insight::format_alert(
+        "Could not match the rows of the variance-covariance matrix with the predictions. Returning `NULL`."
+      )
+    }
+    return(NULL)
+  }
 
   # rownames were resorted as well, which causes troubles in model.matrix
   rownames(newdata) <- NULL
@@ -263,11 +271,13 @@ vcov.ggeffects <- function(object,
 
 # Sort a data grid like the predictions. The order of the predictions differs between
 # functions and models. Predictions can also be a subset, or be sorted by the user, so
-# we match the values of all focal terms.
+# we match the values of all focal terms. Returns NULL if values do not match, e.g. for
+# `ggeffect()`, which has no columns for the fourth and fifth focal term.
 .sort_like_predictions <- function(newdata, predictions, focal_terms) {
   columns <- c("x", "group", "facet", "panel", "grid")[seq_along(focal_terms)]
   grid_values <- lapply(newdata[focal_terms], function(i) droplevels(as.factor(i)))
-  prediction_values <- lapply(columns, function(i) droplevels(as.factor(predictions[[i]])))
+  # keep the levels that are not in a subset, else value labels can't be matched
+  prediction_values <- lapply(columns, function(i) as.factor(predictions[[i]]))
   for (i in seq_along(focal_terms)) {
     # numeric variables can have value labels instead of values in the predictions
     if (
@@ -281,15 +291,11 @@ vcov.ggeffects <- function(object,
   grid_values <- combine(grid_values)
   prediction_values <- combine(prediction_values)
 
-  if (all(prediction_values %in% grid_values)) {
-    position <- match(grid_values, prediction_values)
-    return(newdata[order(position, na.last = NA), , drop = FALSE])
+  if (!all(prediction_values %in% grid_values)) {
+    return(NULL)
   }
-  # most predictions are sorted by the first two focal terms
-  for (i in rev(utils::head(focal_terms, 2))) {
-    newdata <- newdata[order(newdata[[i]]), , drop = FALSE]
-  }
-  newdata
+  position <- match(grid_values, prediction_values)
+  newdata[order(position, na.last = NA), , drop = FALSE]
 }
 
 

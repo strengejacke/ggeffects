@@ -310,6 +310,26 @@ test_that("rows of vcov() are in the order of the predictions, value labels", {
 })
 
 
+test_that("vcov() for subsets with value labels, and without a match", {
+  data(efc, package = "ggeffects")
+  m <- lm(barthtot ~ c12hour * c161sex + c172code + neg_c_7, data = efc)
+  out <- ggpredict(m, c("c161sex", "c172code"))
+  out <- out[as.character(out$group) != "low level of education", ]
+  expect_equal(sqrt(diag(vcov(out))), out$std.error, tolerance = 1e-5, ignore_attr = TRUE)
+
+  # no column for the fourth focal term
+  skip_if_not_installed("effects")
+  out <- ggeffect(m, c("c12hour [10,20]", "c161sex", "c172code", "neg_c_7 [10,15]"))
+  expect_message(
+    {
+      vcm <- vcov(out)
+    },
+    regex = "Could not match"
+  )
+  expect_null(vcm)
+})
+
+
 test_that("aliased coefficients are ignored for standard errors", {
   data(mtcars)
   mtcars$cyl <- factor(mtcars$cyl)

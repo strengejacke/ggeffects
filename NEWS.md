@@ -62,7 +62,9 @@
   in descending order (like `"x [3, 1]"`), for `ggeffect()` with three focal
   terms, and for predictions that were sorted by the user. For subsets of
   predictions, it had the rows of all predictions. The matrix now has one row
-  and one column for each prediction, in the order of the predictions.
+  and one column for each combination of the focal terms, in the order of the
+  predictions. `vcov()` returns `NULL` with a message if the rows can't be
+  matched, e.g. for `ggeffect()` with four focal terms.
 
 * `ggpredict()` returned no confidence intervals when `vcov` was a matrix and the
   model had aliased coefficients.
