@@ -4,10 +4,11 @@
 
 * `as.data.frame()` for `ggeffects` objects gets the argument `se_scale`. With
   `se_scale = "response"`, the column `std.error` is transformed from the link
-  scale to the response scale using the delta method. The default (`"link"`) is
-  unchanged. For models with a transformed response (e.g. `log(y)`) and
-  `back_transform = TRUE`, the derivative of the back-transformation is applied
-  as well (#151).
+  scale to the response scale using the delta method. Standard errors that are
+  already on the response scale, e.g. for `margin = "empirical"`, are returned
+  as they are. The default (`"link"`) is unchanged. For models with a
+  transformed response (e.g. `log(y)`) and `back_transform = TRUE`, the
+  derivative of the back-transformation is applied as well (#151).
 
 * `ggemmeans()` now supports `latent = TRUE` for ordinal models of class `clm`,
   `clmm` and `polr`, returning predictions on the latent scale (like
@@ -90,6 +91,10 @@
   ignored if `ci_level = NA`.
 
 * `ggemmeans()` failed for *betareg* models with a response like `I(y / 100)`.
+
+* Subsets of predictions, like `p[2:3, ]`, kept the untransformed predictions of
+  all rows. `pool_predictions()` returned predictions of other rows for such
+  subsets, if the response variable was transformed.
 
 * Preserve prediction rows when checking labels for plots and summaries.
 

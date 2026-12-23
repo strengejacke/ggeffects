@@ -108,17 +108,18 @@ after computing predictions. When \code{TRUE}, standardized column names such as
 
 \item{se_scale}{Scale of the column \code{std.error} in the data frame returned
 by \code{as.data.frame()}. \code{"link"} (default) returns the standard errors as
-stored, which are on the link scale for non-Gaussian models. \code{"response"}
-transforms them to the response scale with the delta method, i.e. the
-standard error is multiplied by the derivative of the inverse link function
-at the predicted value (for a logit link, \code{se * p * (1 - p)}). Confidence
-intervals are not changed. This applies to predictions of the conditional
-mean. If the response was transformed (e.g. \code{log(y)}) and predictions were
-back-transformed (\code{back_transform = TRUE}), the derivative of the
-back-transformation is applied as well, using the same delta method as in
-\code{\link[=test_predictions]{test_predictions()}}. Standard errors are returned unchanged, with a
+stored. These are on the link scale for non-Gaussian models, except for
+averaged or simulated predictions, e.g. with \code{margin = "empirical"} or
+\code{type = "zero_inflated"}. \code{"response"} returns standard errors on the
+response scale. Link-scale standard errors are transformed with the delta
+method, i.e. the standard error is multiplied by the derivative of the
+inverse link function at the predicted value (for a logit link,
+\code{se * p * (1 - p)}). If the response was transformed (e.g. \code{log(y)}) and
+predictions were back-transformed (\code{back_transform = TRUE}), the derivative
+of the back-transformation is applied as well, using the same delta method
+as in \code{\link[=test_predictions]{test_predictions()}}. Standard errors are returned unchanged, with a
 warning, if they cannot be transformed (e.g. for bias-corrected marginal
-predictions). \code{margin = "empirical"} returns no standard errors.}
+predictions). Confidence intervals are not changed.}
 
 \item{model}{A model object, or a list of model objects.}
 

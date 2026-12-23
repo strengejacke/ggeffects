@@ -77,3 +77,62 @@ test_that("response-scale standard errors combine link and response transformati
     tolerance = 1e-4
   )
 })
+
+test_that("response-scale standard errors for averaged and simulated predictions", {
+  skip_if_not_installed("lme4")
+  skip_if_not_installed("marginaleffects")
+  set.seed(1)
+  d <- data.frame(x1 = runif(300, 0, 10), g = factor(rep(1:30, each = 10)))
+  d$y <- rbinom(300, 1, plogis(0.5 - 0.2 * d$x1 + rnorm(30)[d$g]))
+  fit <- lme4::glmer(y ~ x1 + (1 | g), data = d, family = binomial())
+  # standard errors are on the response scale, so they are not transformed
+  out <- predict_response(fit, "x1 [2,8]", margin = "empirical", verbose = FALSE)
+  expected <- marginaleffects::avg_predictions(fit, variables = list(x1 = c(2, 8)), type = "response")
+  resp <- as.data.frame(out, se_scale = "response")
+  expect_equal(resp$std.error, expected$std.error, tolerance = 1e-3)
+  expect_identical(resp$std.error, as.data.frame(out)$std.error)
+
+  # delta method for other predictions of the same model
+  out <- ggpredict(fit, "x1 [2,8]", verbose = FALSE)
+  p <- out$predicted
+  expect_equal(as.data.frame(out, se_scale = "response")$std.error, p * (1 - p) * out$std.error, tolerance = 1e-4)
+
+  # models with standard errors on the response scale by default
+  skip_if_not_installed("ordinal")
+  data(wine, package = "ordinal")
+  fit <- ordinal::clmm(rating ~ temp + (1 | judge), data = wine)
+  out <- ggpredict(fit, "temp")
+  expect_equal(as.data.frame(out, se_scale = "response")$std.error, out$std.error, tolerance = 1e-6)
+})
+
+test_that("response-scale standard errors for averaged predictions and transformed response", {
+  skip_if_not_installed("marginaleffects")
+  set.seed(2)
+  d <- data.frame(x1 = runif(150, 0, 10), x2 = rnorm(150))
+  d$y <- exp(1 + 0.15 * d$x1 + 0.2 * d$x2 + rnorm(150, sd = 0.3))
+  fit <- lm(log(y) ~ x1 + x2, data = d)
+  out <- predict_response(fit, "x1 [2,8]", margin = "empirical", back_transform = TRUE)
+  expected <- marginaleffects::avg_predictions(fit, variables = list(x1 = c(2, 8)))
+  expect_equal(out$predicted, exp(expected$estimate), tolerance = 1e-5)
+  resp <- as.data.frame(out, se_scale = "response")
+  expect_equal(resp$std.error, exp(expected$estimate) * expected$std.error, tolerance = 1e-4)
+})
+
+test_that("subsets keep the untransformed predictions of their rows", {
+  set.seed(2)
+  d <- data.frame(x1 = runif(150, 0, 10))
+  d$y <- exp(1 + 0.15 * d$x1 + rnorm(150, sd = 0.3))
+  fit <- lm(log(y) ~ x1, data = d)
+  out <- ggpredict(fit, "x1 [2,5,8]")
+  expected <- as.data.frame(out, se_scale = "response")
+  columns <- c("x", "predicted", "std.error", "conf.low", "conf.high")
+  for (rows in list(2:3, -1, out$x > 3, c("3", "2"))) {
+    out2 <- as.data.frame(out[rows, ], se_scale = "response")
+    expect_equal(out2[columns], expected[rows, columns], tolerance = 1e-6, ignore_attr = "is_subset")
+  }
+  # pooled predictions of a subset
+  pooled <- pool_predictions(list(out, out))
+  pooled2 <- pool_predictions(list(out[2:3, ], out[2:3, ]))
+  expect_equal(pooled2$predicted, pooled$predicted[2:3], tolerance = 1e-6)
+  expect_equal(pooled2$conf.low, pooled$conf.low[2:3], tolerance = 1e-6)
+})

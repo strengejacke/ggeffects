@@ -6,17 +6,18 @@
 #' `"x"`, `"group"`, and `"facet"` use the focal predictor names from `terms`.
 #' @param se_scale Scale of the column `std.error` in the data frame returned
 #' by `as.data.frame()`. `"link"` (default) returns the standard errors as
-#' stored, which are on the link scale for non-Gaussian models. `"response"`
-#' transforms them to the response scale with the delta method, i.e. the
-#' standard error is multiplied by the derivative of the inverse link function
-#' at the predicted value (for a logit link, `se * p * (1 - p)`). Confidence
-#' intervals are not changed. This applies to predictions of the conditional
-#' mean. If the response was transformed (e.g. `log(y)`) and predictions were
-#' back-transformed (`back_transform = TRUE`), the derivative of the
-#' back-transformation is applied as well, using the same delta method as in
-#' [test_predictions()]. Standard errors are returned unchanged, with a
+#' stored. These are on the link scale for non-Gaussian models, except for
+#' averaged or simulated predictions, e.g. with `margin = "empirical"` or
+#' `type = "zero_inflated"`. `"response"` returns standard errors on the
+#' response scale. Link-scale standard errors are transformed with the delta
+#' method, i.e. the standard error is multiplied by the derivative of the
+#' inverse link function at the predicted value (for a logit link,
+#' `se * p * (1 - p)`). If the response was transformed (e.g. `log(y)`) and
+#' predictions were back-transformed (`back_transform = TRUE`), the derivative
+#' of the back-transformation is applied as well, using the same delta method
+#' as in [test_predictions()]. Standard errors are returned unchanged, with a
 #' warning, if they cannot be transformed (e.g. for bias-corrected marginal
-#' predictions). `margin = "empirical"` returns no standard errors.
+#' predictions). Confidence intervals are not changed.
 #' @inheritParams base::as.data.frame
 #' @examplesIf requireNamespace("emmeans", quietly = TRUE)
 #' fit <- lm(mpg ~ wt + hp, data = mtcars)
@@ -39,6 +40,7 @@ as.data.frame.ggeffects <- function(x,
   untransformed <- attributes(x)$untransformed_predictions
   back_transform <- isTRUE(attributes(x)$back_transform)
   response_transform <- attributes(x)$response_transform
+  is_response_scale <- identical(attributes(x)$standard_error_scale, "response")
 
   # coerce to data frame, remove attributes
   x <- as.data.frame.data.frame(x, row.names = row.names, stringsAsFactors = stringsAsFactors, ...)
@@ -51,7 +53,8 @@ as.data.frame.ggeffects <- function(x,
       link_inverse,
       link_function,
       untransformed = if (back_transform) untransformed,
-      response_transform = response_transform
+      response_transform = response_transform,
+      is_response_scale = is_response_scale
     )
   }
 
@@ -86,13 +89,23 @@ as.data.frame.ggeffects <- function(x,
   }
   attributes(out) <- utils::modifyList(att, attributes(out))
   attr(out, "is_subset") <- TRUE
+  # attributes with one value for each row
+  if (!missing(i)) {
+    rows <- stats::setNames(seq_len(nrow(x)), row.names(x))[i]
+    for (a in c("standard_error", "untransformed_predictions")) {
+      if (length(att[[a]]) == nrow(x)) {
+        attr(out, a) <- unname(att[[a]][rows])
+      }
+    }
+  }
   class(out) <- cl
   out
 }
 
 
 # delta method: se(mu) = |d linkinv / d eta| * se(eta), at eta = link(predicted).
-# If the response was back-transformed, the link-scale step is evaluated at the
+# This step is skipped if standard errors are already on the response scale. If
+# the response was back-transformed, the link-scale step is evaluated at the
 # untransformed predictions, and the derivative of the back-transformation is
 # applied afterwards.
 .se_response_scale <- function(std_error,
@@ -100,23 +113,24 @@ as.data.frame.ggeffects <- function(x,
                                link_inverse,
                                link_function,
                                untransformed = NULL,
-                               response_transform = NULL) {
+                               response_transform = NULL,
+                               is_response_scale = FALSE) {
   if (is.null(std_error) || !is.function(link_inverse) || !is.function(link_function)) {
     return(std_error)
   }
   back_transformed <- !is.null(untransformed) && length(untransformed) == length(predicted) &&
     !isTRUE(all.equal(as.vector(untransformed), as.vector(predicted)))
   mu <- if (back_transformed) untransformed else predicted
-  eta <- .safe(link_function(mu))
-  round_trip <- !is.null(eta) && length(eta) == length(mu) &&
-    isTRUE(all.equal(as.vector(link_inverse(eta)), as.vector(mu), tolerance = 1e-6))
-  if (!round_trip) {
-    insight::format_warning("Could not transform standard errors to the response scale. They are returned unchanged.")
-    return(std_error)
+  if (!is_response_scale) {
+    eta <- .safe(link_function(mu))
+    round_trip <- !is.null(eta) && length(eta) == length(mu) &&
+      isTRUE(all.equal(as.vector(link_inverse(eta)), as.vector(mu), tolerance = 1e-6))
+    if (!round_trip) {
+      insight::format_warning("Could not transform standard errors to the response scale. They are returned unchanged.")
+      return(std_error)
+    }
+    std_error <- std_error * .inverse_link_slope(mu, link_function, link_inverse)
   }
-  h <- 1e-6 * pmax(1, abs(eta))
-  derivative <- (link_inverse(eta + h) - link_inverse(eta - h)) / (2 * h)
-  std_error <- as.vector(abs(derivative)) * std_error
   if (back_transformed) {
     se_back <- .se_back_transformed(
       NULL,

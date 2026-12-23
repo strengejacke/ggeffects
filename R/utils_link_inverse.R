@@ -67,12 +67,18 @@
 }
 
 
-# convert standard errors from the response to the link-scale (delta method)
-.link_scale_std_error <- function(std_error, predicted, link_function, link_inverse) {
+# absolute derivative of the inverse link function at the predicted values. The delta
+# method uses it to convert standard errors between the link and the response scale
+.inverse_link_slope <- function(predicted, link_function, link_inverse) {
   eta <- link_function(predicted)
   h <- 1e-6 * pmax(1, abs(eta))
-  slope <- (link_inverse(eta + h) - link_inverse(eta - h)) / (2 * h)
-  std_error / abs(slope)
+  as.vector(abs(link_inverse(eta + h) - link_inverse(eta - h)) / (2 * h))
+}
+
+
+# convert standard errors from the response to the link-scale
+.link_scale_std_error <- function(std_error, predicted, link_function, link_inverse) {
+  std_error / .inverse_link_slope(predicted, link_function, link_inverse)
 }
 
 
