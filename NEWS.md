@@ -9,6 +9,29 @@
 
 ## Bug fixes
 
+* `ggpredict()` failed for `logistf()`, `flic()`, `flac()` and `clm2()` models
+  if a factor, a numeric predictor, or a numeric variable in a term like
+  `factor(x)` was held constant.
+
+* Predictions of `ggpredict()` were wrong for *fixest* and *logistf* models with
+  ordered factors. For *fixest* models, all levels of an ordered factor had the
+  same prediction. Predictions were also wrong for `logistf()` and `clm2()`
+  models with character predictors or factors with user-defined contrasts.
+
+* `ggpredict()` and `ggemmeans()` no longer stop with an error if the response
+  of a model, the status variable of a survival model, or a variable that is not
+  used in the model is a logical vector.
+
+* `ggpredict()` returns missing values for models without predictions, like
+  `aov()` models with an `Error()` term. The column with the predictions was
+  missing, and `print()` showed the group column as predictions.
+
+* `ggpredict()` with `ci_level = NA` failed for models of class `logistf`,
+  `flic`, `flac`, `glmrob`, `lrm`, `orm`, `ols`, `survreg`, `tobit` and `rq`.
+
+* `ggpredict()` failed for ordinal `lrm()` models if only one value of the focal
+  term was requested.
+
 * `test_predictions(engine = "ggeffects")` for models with a log-transformed (or
   otherwise transformed) response used standard errors on the transformed scale
   for contrasts on the back-transformed scale. Confidence intervals and p-values

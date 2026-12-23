@@ -17,13 +17,20 @@ get_predictions.logistf <- function(model,
   # does user want standard errors?
   se <- !is.null(ci_level) && !is.na(ci_level)
 
+  # `predict()` fails if a factor that is held constant has only one level, and it
+  # uses the wrong contrasts if ordered factors are not ordered in the data grid
+  model_data <- .restore_model_factors(.get_model_data(model), model$model)
+  newdata <- .restore_factor_levels(data_grid, model_data, restore_contrasts = TRUE)
+  newdata <- .restore_ordered_factors(newdata, model_data)
+
   prdat <- stats::predict(
     model,
-    newdata = data_grid,
+    newdata = .append_factor_levels(newdata),
     type = "link",
     se.fit = se,
     ...
   )
+  rows <- seq_len(nrow(data_grid))
 
   # compute ci, two-ways
   if (!is.null(ci_level) && !is.na(ci_level)) {
@@ -33,15 +40,15 @@ get_predictions.logistf <- function(model,
   }
 
   # get predicted values, on link-scale
-  data_grid$predicted <- prdat$fit
+  data_grid$predicted <- if (se) prdat$fit[rows] else prdat[rows]
 
   # did user request standard errors? if yes, compute CI
-  if (se && !is.null(prdat$se.fit)) {
+  if (se) {
     tcrit <- stats::qnorm(ci)
-    data_grid$conf.low <- link_inverse(data_grid$predicted - tcrit * prdat$se.fit)
-    data_grid$conf.high <- link_inverse(data_grid$predicted + tcrit * prdat$se.fit)
+    data_grid$conf.low <- link_inverse(data_grid$predicted - tcrit * prdat$se.fit[rows])
+    data_grid$conf.high <- link_inverse(data_grid$predicted + tcrit * prdat$se.fit[rows])
     # copy standard errors
-    attr(data_grid, "std.error") <- prdat$se.fit
+    attr(data_grid, "std.error") <- prdat$se.fit[rows]
   } else {
     # No CI
     data_grid$conf.low <- NA

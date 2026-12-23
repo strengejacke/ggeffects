@@ -37,10 +37,11 @@ get_predictions.betareg <- function(model,
   dof <- .get_df(model)
   tcrit <- stats::qt(ci, df = dof)
 
-  # get predictions
+  # get predictions. `predict()` for "fixest" models ignores the coefficients of
+  # ordered factors if these are not ordered in the data grid
   prdat <- stats::predict(
     model,
-    newdata = data_grid,
+    newdata = .restore_ordered_factors(data_grid, .get_model_data(model)),
     type = prediction_type,
     ...
   )

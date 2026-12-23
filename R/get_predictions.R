@@ -173,8 +173,13 @@ get_predictions.default <- function(model,
     ...
   ))
 
-  # copy predictions
-  data_grid$predicted <- prdat$Predicted
+  # copy predictions. Some models have no predictions, e.g. `aov()` with `Error()`
+  # term. `get_predicted()` warns in this case
+  if (is.null(prdat$Predicted)) {
+    data_grid$predicted <- NA_real_
+  } else {
+    data_grid$predicted <- prdat$Predicted
+  }
 
   if (!is.null(prdat$CI_low) && !is.null(prdat$CI_high)) {
     # No CI

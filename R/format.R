@@ -157,9 +157,10 @@ format.ggeffects <- function(x,
 
   x$groups <- row_header_labels
 
-  # clean-up for subset data frames, e.g. ggeffects[c(1:2, 4:6)]
+  # clean-up for subset data frames, e.g. ggeffects[c(1:2, 4:6)]. Keep all rows
+  # for models without predictions
   invalid_rows <- !nzchar(x$Predicted)
-  if (any(invalid_rows)) {
+  if (any(invalid_rows) && !all(invalid_rows)) {
     x <- x[!invalid_rows, ]
   }
 

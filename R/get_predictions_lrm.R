@@ -38,6 +38,9 @@ get_predictions.lrm <- function(model,
       ...
     )
 
+    # `predict()` returns a vector if the data grid has only one row
+    if (!is.matrix(prdat)) prdat <- t(prdat)
+
     # bind predictions to model frame
     data_grid <- cbind(prdat, data_grid)
 
@@ -63,7 +66,7 @@ get_predictions.lrm <- function(model,
     )
 
     # copy predictions
-    data_grid$predicted <- stats::plogis(prdat$linear.predictors)
+    data_grid$predicted <- stats::plogis(if (se) prdat$linear.predictors else as.vector(prdat))
 
     # did user request standard errors? if yes, compute CI
     if (se) {

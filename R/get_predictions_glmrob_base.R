@@ -39,7 +39,7 @@ get_predictions.glmrob <- function(model,
   )
 
   # get predicted values, on link-scale
-  data_grid$predicted <- link_inverse(prdat$fit)
+  data_grid$predicted <- link_inverse(if (se) prdat$fit else as.vector(prdat))
 
   if (se) {
     data_grid$conf.low <- link_inverse(prdat$fit - tcrit * prdat$se.fit)
