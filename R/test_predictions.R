@@ -320,6 +320,14 @@ test_predictions.ggeffects <- function(object,
     engine <- "ggeffects"
   }
 
+  # The emmeans-engine ignores the prediction type for zero-inflated gam-models, the
+  # ggeffects-engine has no standard errors for these types.
+  if (.is_zero_inflated_gam(model) && (engine == "ggeffects" || !identical(type, "fixed"))) {
+    insight::format_error(
+      "Contrasts for families `ziplss()` and `ziP()` are only available for predictions from `ggpredict()` or `ggemmeans()` with `type = \"fixed\"`, and for `engine = \"emmeans\"`." # nolint
+    )
+  }
+
   # experimental! ------------------------------------------------------------
   # Not officially documented. This is currently work in progress and not
   # yet fully supported. The "ggeffects" engine is not yet fully implemented.

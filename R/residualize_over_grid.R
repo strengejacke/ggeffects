@@ -15,6 +15,7 @@
 #'   are computed.
 #' @param protect_names Logical, if `TRUE`, preserves column names from the
 #'   `ggeffects` objects that is used as `grid`.
+#' @param verbose Toggle messages.
 #' @param ... Currently not used.
 #'
 #' @section Partial Residuals:
@@ -115,7 +116,14 @@ residualize_over_grid.data.frame <- function(grid, model, predictor_name, ...) {
 
 #' @rdname residualize_over_grid
 #' @export
-residualize_over_grid.ggeffects <- function(grid, model, protect_names = TRUE, ...) {
+residualize_over_grid.ggeffects <- function(grid, model, protect_names = TRUE, verbose = TRUE, ...) {
+  if (.is_zero_inflated_gam(model)) {
+    if (verbose) {
+      insight::format_alert("Partial residuals are not available for families `ziplss()` and `ziP()`.")
+    }
+    return(NULL)
+  }
+
   new_d <- as.data.frame(grid, terms_to_colnames = FALSE)
   new_d <- new_d[colnames(new_d) %in% c("x", "group", "facet", "panel", "predicted")]
 

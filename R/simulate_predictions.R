@@ -49,6 +49,7 @@ simulate_predictions <- function(model, nsim, clean_terms, ci, type, interval = 
     fitfram <- fitfram[order(fitfram[[1]], fitfram[[2]], fitfram[[3]], fitfram[[4]]), , drop = FALSE]
   }
 
+  attr(fitfram, "standard_error_scale") <- "response"
   fitfram
 }
 
