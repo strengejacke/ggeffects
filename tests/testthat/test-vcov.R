@@ -209,28 +209,30 @@ test_that("standard errors refer to the levels at which factors are held constan
 test_that("standard errors when factors are grouping variables or have unused levels", {
   skip_if_not_installed("nlme")
   data(Oats, package = "nlme")
-  oats <- as.data.frame(Oats)
+  oats_subset <- as.data.frame(Oats)
   # different numbers of observations, so standard errors differ between levels
-  oats <- oats[!(oats$Variety == "Victory" & oats$nitro > 0.3) & !(oats$Variety == "Marvellous" & oats$nitro == 0), ]
+  drop_rows <- (oats_subset$Variety == "Victory" & oats_subset$nitro > 0.3) |
+    (oats_subset$Variety == "Marvellous" & oats_subset$nitro == 0)
+  oats_subset <- oats_subset[!drop_rows, ]
   lev <- c("Golden Rain", "Marvellous", "Victory")
-  oats$Variety <- factor(as.character(oats$Variety), levels = c("unused", lev))
-  oats$ordered <- factor(as.character(oats$Variety), levels = c("unused", lev), ordered = TRUE)
+  oats_subset$Variety <- factor(as.character(oats_subset$Variety), levels = c("unused", lev))
+  oats_subset$ordered <- factor(as.character(oats_subset$Variety), levels = c("unused", lev), ordered = TRUE)
   expect_se <- function(model, mm, ...) {
     out <- ggpredict(model, ..., verbose = FALSE)
     expected <- sqrt(rowSums((mm %*% as.matrix(vcov(model))) * mm))
     expect_equal(out$std.error, expected, tolerance = 1e-6, ignore_attr = TRUE)
     expect_equal(sqrt(diag(vcov(out))), expected, tolerance = 1e-6, ignore_attr = TRUE)
   }
-  grid <- data.frame(nitro = mean(oats$nitro), Variety = factor(lev), ordered = factor(lev, ordered = TRUE))
+  grid <- data.frame(nitro = mean(oats_subset$nitro), Variety = factor(lev), ordered = factor(lev, ordered = TRUE))
   mm <- stats::model.matrix(~ nitro + Variety, grid)
   mm_ordered <- stats::model.matrix(~ nitro + ordered, grid)
 
-  m1 <- nlme::gls(yield ~ nitro + Variety, data = oats)
+  m1 <- nlme::gls(yield ~ nitro + Variety, data = oats_subset)
   expect_se(m1, mm, "Variety")
-  m2 <- nlme::gls(yield ~ nitro + ordered, data = oats)
+  m2 <- nlme::gls(yield ~ nitro + ordered, data = oats_subset)
   expect_se(m2, mm_ordered, "ordered")
   # factor is fixed effect and grouping variable
-  m3 <- nlme::lme(yield ~ nitro + Variety, random = ~ 1 | Block / Variety, data = oats)
+  m3 <- nlme::lme(yield ~ nitro + Variety, random = ~ 1 | Block / Variety, data = oats_subset)
   expect_se(m3, mm, "Variety")
   expect_se(m3, mm[3:2, ], "Variety [Victory,Marvellous]")
   mm[, "nitro"] <- 0
@@ -282,7 +284,7 @@ test_that("rows of vcov() are in the order of the predictions, value labels", {
   skip_if_not_installed("haven")
   skip_if_not_installed("sjlabelled")
   data(efc, package = "ggeffects")
-  m <- lm(barthtot ~ c12hour * neg_c_7 + c172code, data = efc)
+  m <- lm(barthtot ~ c12hour * neg_c_7 + c172code, data = efc, na.action = stats::na.omit)
   out <- ggpredict(
     m,
     c("c12hour [20,100]", "neg_c_7 [10,20]", "c172code [3,1]"),
@@ -414,8 +416,8 @@ test_that("standard errors use the basis of terms like scale() and poly()", {
   expected <- stats::predict(reference, data.frame(x = c(4, 6)), se.fit = TRUE)$se.fit
   expect_equal(out$std.error, expected, tolerance = 1e-4, ignore_attr = TRUE)
 
-  skip_if_not_installed("ivreg")
-  m <- ivreg::ivreg(y ~ w + scale(x) | z + scale(x), data = basis_data)
+  skip_if_not_installed("AER")
+  m <- AER::ivreg(y ~ w + scale(x) | z + scale(x), data = basis_data)
   out <- ggpredict(m, "x [4,6]", verbose = FALSE)
   mm <- cbind(1, mean(basis_data$w), (c(4, 6) - mean(basis_data$x)) / stats::sd(basis_data$x))
   expect_equal(out$std.error, sqrt(rowSums((mm %*% vcov(m)) * mm)), tolerance = 1e-5, ignore_attr = TRUE)
