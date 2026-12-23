@@ -62,13 +62,21 @@ test_that("ggpredict, contrasts and levels of the model are restored for predict
   logistf_models <- list(
     f = logistf::logistf(binary ~ x + f, data = contrast_data),
     f_sum = logistf::logistf(binary ~ x + f_sum, data = contrast_data),
-    text = logistf::logistf(binary ~ x + as.factor(text), data = contrast_data)
+    text = logistf::logistf(binary ~ x + as.factor(text), data = contrast_data),
+    text2 = logistf::logistf(binary ~ x + factor(text), data = contrast_data)
   )
   clm2_models <- list(
     f = ordinal::clm2(ordinal ~ x + f, data = contrast_data),
     f_sum = ordinal::clm2(ordinal ~ x + f_sum, data = contrast_data),
-    text = ordinal::clm2(ordinal ~ x + as.factor(text), data = contrast_data)
+    text = ordinal::clm2(ordinal ~ x + as.factor(text), data = contrast_data),
+    text2 = ordinal::clm2(ordinal ~ x + factor(text), data = contrast_data)
   )
+  # factor in the scale component
+  scale1 <- ordinal::clm2(ordinal ~ x, scale = ~f, data = contrast_data)
+  scale2 <- ordinal::clm2(ordinal ~ x, scale = ~ as.factor(text), data = contrast_data)
+  poly1 <- logistf::logistf(binary ~ poly(x, 2) + f_sum, data = contrast_data)
+  poly2 <- logistf::logistf(binary ~ poly(x, 2) + f, data = contrast_data)
+
   # predictions should not depend on the current data
   contrast_data$f_sum <- factor(contrast_data$f, levels = c("c", "b", "a"))
   for (models in list(logistf_models, clm2_models)) {
@@ -83,5 +91,14 @@ test_that("ggpredict, contrasts and levels of the model are restored for predict
     expect_equal(out$predicted, expected1, tolerance = 1e-3)
     out <- ggpredict(models$text, "x [0, 1]", condition = c(text = 2), verbose = FALSE)
     expect_equal(out$predicted, expected2, tolerance = 1e-3)
+    out <- ggpredict(models$text2, "text", verbose = FALSE)
+    expect_equal(out$predicted, expected1, tolerance = 1e-3)
   }
+  expected <- ggpredict(scale1, "f", verbose = FALSE)
+  out <- ggpredict(scale2, "text", verbose = FALSE)
+  expect_equal(out$predicted, expected$predicted, tolerance = 1e-3)
+  # insight::get_data() returns the current data for models with poly()
+  expected <- ggpredict(poly2, "f", verbose = FALSE)
+  out <- ggpredict(poly1, "f_sum", verbose = FALSE)
+  expect_equal(out$predicted[match(expected$x, out$x)], expected$predicted, tolerance = 1e-3)
 })

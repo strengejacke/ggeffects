@@ -41,6 +41,16 @@ test_that("ggpredict, clm2, predictors held constant", {
   expect_identical(nrow(pr), 18L)
   out <- pr[pr$group == "a", ]
   expect_equal(out$predicted[order(out$x)], as.vector(t(expected)), tolerance = 1e-4)
+  # term with factor(), in the formula for the location or for the scale
+  d$num <- as.numeric(d$f)
+  m1 <- ordinal::clm2(y ~ x + z + factor(num), data = d)
+  pr <- ggpredict(m1, "x [0.123, 1]", verbose = FALSE)
+  expect_equal(pr$predicted, as.vector(t(expected)), tolerance = 1e-4)
+  m1 <- ordinal::clm2(y ~ x, scale = ~ factor(num), data = d)
+  m2 <- ordinal::clm(y ~ x, scale = ~f, data = d)
+  expected <- predict(m2, newdata = newdata, type = "prob")$fit
+  pr <- ggpredict(m1, "x [0.123, 1]", verbose = FALSE)
+  expect_equal(pr$predicted, as.vector(t(expected)), tolerance = 1e-3)
 })
 
 test_that("ggpredict, clm2, order and type of factors", {

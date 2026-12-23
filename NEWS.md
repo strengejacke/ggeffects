@@ -10,7 +10,8 @@
 ## Bug fixes
 
 * `ggpredict()` failed for `logistf()`, `flic()`, `flac()` and `clm2()` models
-  if a factor or a numeric predictor was held constant.
+  if a factor, a numeric predictor, or a numeric variable in a term like
+  `factor(x)` was held constant.
 
 * Predictions of `ggpredict()` were wrong for *fixest* and *logistf* models with
   ordered factors. For *fixest* models, all levels of an ordered factor had the

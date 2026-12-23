@@ -315,14 +315,14 @@
 
 
 
-.restore_factor_levels <- function(newdata, model_frame) {
-  for (i in intersect(colnames(newdata), colnames(model_frame))) {
+.restore_factor_levels <- function(newdata, model_frame, restore_contrasts = FALSE) {
+  for (i in intersect(colnames(newdata), names(model_frame))) {
     # `model.matrix()` converts character vectors into factors
     if (is.factor(model_frame[[i]]) || is.character(model_frame[[i]])) {
       model_levels <- levels(droplevels(as.factor(model_frame[[i]])))
       grid_levels <- levels(as.factor(newdata[[i]]))
       # contrasts that were assigned to the variable, not to the model
-      contrast_matrix <- attr(model_frame[[i]], "contrasts")
+      contrast_matrix <- if (restore_contrasts) attr(model_frame[[i]], "contrasts")
       # restore if levels are missing or in a different order than in the model
       if (
         all(grid_levels %in% model_levels) &&
@@ -344,7 +344,7 @@
 
 
 .restore_ordered_factors <- function(newdata, model_frame) {
-  for (i in intersect(colnames(newdata), colnames(model_frame))) {
+  for (i in intersect(colnames(newdata), names(model_frame))) {
     if (is.ordered(model_frame[[i]]) && !is.ordered(newdata[[i]])) {
       newdata[[i]] <- factor(as.character(newdata[[i]]), levels = levels(model_frame[[i]]), ordered = TRUE)
     }
@@ -472,12 +472,32 @@
 }
 
 
-# `insight::get_data()` returns numeric vectors for variables in `as.factor()` if the
-# levels are numbers. The levels of character vectors have another order, however:
-# "1", "10", "2". Thus, use the factors of the original model frame.
-.restore_as_factor <- function(model_data, model_frame) {
-  for (i in grep("^as\\.factor\\(", colnames(model_frame), value = TRUE)) {
-    model_data[[insight::clean_names(i)]] <- model_frame[[i]]
+# `predict()` evaluates terms like `factor(x)` for the new data, and drops levels
+# that do not occur. Thus, append rows with all levels to the data grid.
+.append_factor_levels <- function(newdata) {
+  n <- nrow(newdata)
+  n_levels <- max(vapply(newdata, nlevels, integer(1)))
+  newdata <- newdata[c(seq_len(n), rep(1, n_levels)), , drop = FALSE]
+  for (i in colnames(newdata)) {
+    if (is.factor(newdata[[i]])) {
+      newdata[[i]][n + seq_len(n_levels)] <- rep_len(levels(newdata[[i]]), n_levels)
+    }
+  }
+  newdata
+}
+
+
+# Use the factors of the original model frame. `insight::get_data()` returns the
+# current data for models with terms like `poly()`, and numeric vectors for terms like
+# `as.factor(x)` if all levels are numbers. The levels of character vectors have another
+# order, however: "1", "10", "2".
+.restore_model_factors <- function(model_data, model_frame) {
+  model_data <- as.list(model_data)
+  pattern <- "^(as\\.factor|as_factor|factor|as\\.ordered|ordered)\\(([[:alnum:]._]+)[,)].*$"
+  for (i in names(model_frame)) {
+    if (is.factor(model_frame[[i]]) || is.character(model_frame[[i]])) {
+      model_data[[sub(pattern, "\\2", i)]] <- model_frame[[i]]
+    }
   }
   model_data
 }

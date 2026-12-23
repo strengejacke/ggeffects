@@ -33,9 +33,13 @@ test_that("ggpredict, logistf, factor held constant", {
   d <- data.frame(x = rnorm(200), f = factor(rep_len(c("a", "b", "c"), 200)))
   d$char <- as.character(d$f)
   d$y <- rbinom(200, 1, plogis(d$x))
-  m1 <- logistf::logistf(y ~ x + f, data = d)
-  m2 <- logistf::flic(logistf::logistf(y ~ x + char, data = d))
-  for (m in list(m1, m2)) {
+  d$num <- as.numeric(d$f)
+  models <- list(
+    logistf::logistf(y ~ x + f, data = d),
+    logistf::flic(logistf::logistf(y ~ x + char, data = d)),
+    logistf::logistf(y ~ x + factor(num), data = d)
+  )
+  for (m in models) {
     pr <- ggpredict(m, "x [0, 1]", verbose = FALSE)
     # level "a" is the reference level
     expected <- plogis(coef(m)[["(Intercept)"]] + c(0, coef(m)[["x"]]))
