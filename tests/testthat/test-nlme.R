@@ -63,6 +63,24 @@ test_that("ggpredict, lme, type=re", {
   )
 })
 
+test_that("ggpredict, lme with two character focal terms", {
+  # the data grid keeps the order of appearance ("Male", "young"), the model
+  # uses sorted levels
+  d <- nlme::Orthodont
+  d$sex_chr <- as.character(d$Sex)
+  d$age_chr <- ifelse(d$age > 10, "old", "young")
+  d$sex_fct <- factor(d$sex_chr)
+  d$age_fct <- factor(d$age_chr)
+  m_chr <- nlme::lme(distance ~ sex_chr * age_chr, data = d, random = ~ 1 | Subject)
+  m_fct <- nlme::lme(distance ~ sex_fct * age_fct, data = d, random = ~ 1 | Subject)
+  out <- as.data.frame(ggpredict(m_chr, c("sex_chr", "age_chr")))
+  ref <- as.data.frame(ggpredict(m_fct, c("sex_fct", "age_fct")))
+  out <- out[order(as.character(out$x), as.character(out$group)), ]
+  ref <- ref[order(as.character(ref$x), as.character(ref$group)), ]
+  expect_equal(out$predicted, ref$predicted, tolerance = 1e-4)
+  expect_equal(out$conf.low, ref$conf.low, tolerance = 1e-4)
+})
+
 test_that("ggpredict, lme with character predictor", {
   d <- nlme::Orthodont
   d$sex_chr <- as.character(d$Sex)

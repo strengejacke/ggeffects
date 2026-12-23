@@ -51,37 +51,24 @@ test_that("ggpredict, pscl", {
 
 test_that("ggpredict, pscl", {
   skip_on_cran()
-  set.seed(123)
-  pr <- ggpredict(m1, "mined", type = "zero_inflated")
-  expect_equal(pr$conf.low, c(0.17311, 2.01717), tolerance = 1e-3)
-
+  skip_if_not_installed("marginaleffects")
+  # simulated intervals are similar to intervals based on the delta method
+  expect_ci <- function(model, terms, newdata) {
+    set.seed(123)
+    out <- ggpredict(model, terms, type = "zero_inflated", nsim = 5000)
+    expected <- marginaleffects::predictions(model, newdata = newdata, type = "response")
+    expect_equal(out$predicted, expected$estimate, tolerance = 1e-4)
+    expect_equal(out$conf.low, pmax(expected$conf.low, 1e-5), tolerance = 0.03)
+    expect_equal(out$conf.high, expected$conf.high, tolerance = 0.03)
+  }
+  grid <- expand.grid(spp = levels(Salamanders$spp), mined = levels(Salamanders$mined))
+  expect_ci(m1, "mined", grid[grid$spp == "GP", ])
   model <- pscl::zeroinfl(
     count ~ mined * spp | mined * spp,
     dist = "poisson",
     data = Salamanders
   )
-  set.seed(123)
-  pr <- ggpredict(model, c("mined", "spp"), type = "zero_inflated")
-  expect_equal(
-    pr$conf.low,
-    c(
-      1e-05,
-      1e-05,
-      0.03704,
-      1e-05,
-      1e-05,
-      0.14815,
-      0.13418,
-      1.61886,
-      0.04808,
-      1.81329,
-      0.48571,
-      3.07056,
-      3.1093,
-      1.33136
-    ),
-    tolerance = 1e-2
-  )
+  expect_ci(model, c("mined", "spp"), grid)
 })
 
 test_that("ggemmeans, pscl", {
@@ -241,4 +228,227 @@ test_that("pscl, predictions without CI if simulation returns a warning", {
   })
   expect_true(all(is.na(out$conf.low)))
   expect_false(anyNA(out$predicted))
+})
+
+test_that("ggpredict, zeroinfl and hurdle, character and factor predictors agree", {
+  # character predictors are sorted by `model.matrix()`, the data grid keeps
+  # the order of appearance ("yes" before "no")
+  d <- Salamanders
+  d$mined_chr <- as.character(d$mined)
+  for (fun in list(pscl::zeroinfl, pscl::hurdle)) {
+    m_fct <- fun(count ~ mined | mined, dist = "poisson", data = d)
+    m_chr <- fun(count ~ mined_chr | mined_chr, dist = "poisson", data = d)
+    for (type in c("fixed", "zi_prob", "zero_inflated")) {
+      set.seed(1)
+      out_fct <- as.data.frame(suppressMessages(
+        ggpredict(m_fct, "mined", type = type, verbose = FALSE)
+      ))
+      set.seed(1)
+      out_chr <- as.data.frame(suppressMessages(
+        ggpredict(m_chr, "mined_chr", type = type, verbose = FALSE)
+      ))
+      out_fct <- out_fct[order(as.character(out_fct$x)), ]
+      out_chr <- out_chr[order(as.character(out_chr$x)), ]
+      tol <- if (type == "zero_inflated") 0.1 else 1e-3
+      expect_false(anyNA(out_chr$conf.low))
+      expect_equal(out_chr$predicted, out_fct$predicted, tolerance = 1e-3)
+      expect_equal(out_chr$conf.low, out_fct$conf.low, tolerance = tol)
+      expect_equal(out_chr$conf.high, out_fct$conf.high, tolerance = tol)
+    }
+  }
+})
+
+test_that("ggpredict, zeroinfl, standard errors with character predictor held constant", {
+  # "narrow" is the most common value and the reference level
+  d <- Salamanders
+  d$mined_chr <- as.character(d$mined)
+  d$cover_chr <- ifelse(d$cover > 1, "wide", "narrow")
+  m <- pscl::zeroinfl(count ~ mined_chr + cover_chr | mined_chr, dist = "poisson", data = d)
+  out <- suppressMessages(ggpredict(m, "mined_chr", verbose = FALSE))
+  newdata <- data.frame(
+    mined_chr = factor(as.character(out$x), levels = c("no", "yes")),
+    cover_chr = factor("narrow", levels = c("narrow", "wide"))
+  )
+  X <- stats::model.matrix(~ mined_chr + cover_chr, newdata)
+  count_coef <- startsWith(rownames(stats::vcov(m)), "count_")
+  V <- stats::vcov(m)[count_coef, count_coef]
+  expect_equal(out$std.error, sqrt(rowSums((X %*% V) * X)), tolerance = 1e-6, ignore_attr = TRUE)
+})
+
+test_that("pscl, standard errors use the basis of poly(), ns() and scale() from the model data", {
+  set.seed(123)
+  d <- data.frame(x = rnorm(300), z = rnorm(300), exposure = runif(300, 1, 4))
+  d$count <- rpois(300, exp(0.5 + 0.3 * d$x)) * rbinom(300, 1, 0.8)
+  for (term in c("poly(x, 2)", "splines::ns(x, 3)", "scale(x)", "poly(x, 2) + offset(log(exposure))")) {
+    f <- stats::as.formula(paste("count ~ z +", term, "| 1"))
+    for (fit in list(pscl::zeroinfl, pscl::hurdle)) {
+      model <- fit(f, data = d)
+      out <- ggpredict(model, "x [0,1]", verbose = FALSE)
+      mf <- stats::model.frame(
+        stats::delete.response(model$terms$full),
+        data.frame(x = 0:1, z = mean(d$z), exposure = 1)
+      )
+      X <- stats::model.matrix(stats::delete.response(model$terms$count), mf)
+      count_model <- startsWith(colnames(vcov(model)), "count_")
+      V <- vcov(model)[count_model, count_model]
+      expect_equal(out$std.error, sqrt(rowSums((X %*% V) * X)), tolerance = 1e-6, ignore_attr = TRUE)
+    }
+  }
+})
+
+test_that("pscl, confidence intervals agree with the delta method", {
+  set.seed(123)
+  n <- 500
+  d <- data.frame(x = rnorm(n), exposure = runif(n, 1, 3))
+  d$y <- rpois(n, d$exposure * exp(0.3 * d$x)) * rbinom(n, 1, plogis(1 - 0.4 * d$x))
+  X <- cbind(1, -1:1)
+  # `gradient` is the derivative of the logarithm of the expected value
+  expect_ci <- function(model, type, expected, gradient, ...) {
+    set.seed(123)
+    out <- ggpredict(model, "x [-1,0,1]", type = type, nsim = 5000)
+    se <- expected * sqrt(rowSums((gradient %*% vcov(model)) * gradient))
+    expect_equal(out$predicted, expected, tolerance = 1e-6, ignore_attr = TRUE)
+    expect_equal(out$conf.high - out$conf.low, 2 * qnorm(0.975) * se, tolerance = 0.05, ignore_attr = TRUE)
+  }
+
+  m1 <- pscl::zeroinfl(y ~ x + offset(log(exposure)) | x, data = d, link = "probit")
+  mu <- mean(d$exposure) * exp(drop(X %*% coef(m1, model = "count")))
+  zi <- drop(X %*% coef(m1, model = "zero"))
+  p <- pnorm(zi)
+  expect_ci(m1, "zero_inflated", mu * (1 - p), cbind(X, -X * dnorm(zi) / (1 - p)))
+  # exact on the scale of the link function
+  out <- ggpredict(m1, "x [-1,0,1]", type = "zi_prob")
+  se <- sqrt(rowSums((X %*% vcov(m1, model = "zero")) * X))
+  tcrit <- qt(0.975, insight::get_df(m1, type = "wald"))
+  expect_equal(out$conf.low, pnorm(zi - tcrit * se), tolerance = 1e-6, ignore_attr = TRUE)
+  expect_equal(out$conf.high, pnorm(zi + tcrit * se), tolerance = 1e-6, ignore_attr = TRUE)
+
+  # the expected value of hurdle models is not `mu * (1 - p)`, and "zi_prob" is a ratio
+  m2 <- pscl::hurdle(y ~ x, data = d)
+  mu <- exp(drop(X %*% coef(m2, model = "count")))
+  p <- plogis(drop(X %*% coef(m2, model = "zero")))
+  truncated <- mu * exp(-mu) / (1 - exp(-mu))
+  ratio <- p / (1 - exp(-mu))
+  expect_ci(m2, "zero_inflated", mu * ratio, cbind(X * (1 - truncated), X * (1 - p)))
+  gradient <- cbind(-X * truncated, X * (1 - p))
+  out <- ggpredict(m2, "x [-1,0,1]", type = "zi_prob")
+  se <- sqrt(rowSums((gradient %*% vcov(m2)) * gradient))
+  expect_equal(out$predicted, ratio, tolerance = 1e-6, ignore_attr = TRUE)
+  expect_equal(out$conf.high, ratio * exp(tcrit * se), tolerance = 1e-5, ignore_attr = TRUE)
+})
+
+test_that("pscl, zero-inflated predictions with special terms held constant", {
+  set.seed(123)
+  d <- data.frame(x = rnorm(300), z = rnorm(300, 2))
+  d$y <- rpois(300, exp(0.5 + 0.3 * d$x)) * rbinom(300, 1, 0.8)
+  d$scaled <- as.vector(scale(d$z))
+  d$poly1 <- poly(d$z, 2)[, 1]
+  d$poly2 <- poly(d$z, 2)[, 2]
+  at_mean <- predict(poly(d$z, 2), mean(d$z))
+  for (fit in list(pscl::zeroinfl, pscl::hurdle)) {
+    expect_same <- function(model, reference, ...) {
+      set.seed(123)
+      out1 <- ggpredict(model, "x [0,1]", type = "zero_inflated")
+      set.seed(123)
+      out2 <- ggpredict(reference, "x [0,1]", type = "zero_inflated", ...)
+      expect_equal(out1$predicted, out2$predicted, tolerance = 1e-3)
+      expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-2)
+      expect_equal(out1$conf.high, out2$conf.high, tolerance = 1e-2)
+    }
+    # same formula for both parts of the model
+    expect_same(fit(y ~ x + z, data = d), fit(y ~ x + z | x + z, data = d))
+    expect_same(fit(y ~ x + scale(z) | x, data = d), fit(y ~ x + scaled | x, data = d))
+    expect_same(
+      fit(y ~ x + poly(z, 2) | x, data = d),
+      fit(y ~ x + poly1 + poly2 | x, data = d),
+      condition = c(poly1 = at_mean[1], poly2 = at_mean[2])
+    )
+  }
+})
+
+test_that("pscl, intervals consider contrasts, offsets, theta and `vcov`", {
+  set.seed(123)
+  n <- 600
+  count_data <- data.frame(
+    x = rnorm(n),
+    z = rnorm(n),
+    f = factor(rep_len(c("a", "b", "c"), n)),
+    exposure = runif(n, 1e5, 1e6)
+  )
+  count_data$y <- rnbinom(n, mu = exp(1 + 0.3 * count_data$x + 0.4 * (count_data$f == "b")), size = 2)
+  count_data$y <- count_data$y * rbinom(n, 1, 0.7)
+  tcrit <- function(model) qt(0.975, insight::get_df(model, type = "wald"))
+
+  # same model with other contrasts
+  sum_data <- count_data
+  contrasts(sum_data$f) <- contr.sum(3)
+  for (fit in list(pscl::zeroinfl, pscl::hurdle)) {
+    out1 <- ggpredict(fit(y ~ f, data = count_data), "f [c,a]", type = "zi_prob")
+    out2 <- ggpredict(fit(y ~ f, data = sum_data), "f [c,a]", type = "zi_prob")
+    expect_equal(out1$predicted, out2$predicted, tolerance = 1e-3)
+    expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-3)
+  }
+
+  # offset of the zero component, and another covariance matrix
+  m <- pscl::zeroinfl(y ~ x | x + offset(z), data = count_data)
+  X <- cbind(1, 0:1)
+  eta <- drop(X %*% coef(m, model = "zero")) + mean(count_data$z)
+  se <- sqrt(rowSums((X %*% vcov(m, model = "zero")) * X))
+  for (i in 1:2) {
+    out <- ggpredict(m, "x [0,1]", type = "zi_prob", vcov = if (i == 2) 4 * vcov(m))
+    expect_equal(out$predicted, plogis(eta), tolerance = 1e-6, ignore_attr = TRUE)
+    expect_equal(out$conf.low, plogis(eta - i * tcrit(m) * se), tolerance = 1e-5, ignore_attr = TRUE)
+  }
+  set.seed(123)
+  out1 <- ggpredict(m, "x [0,1]", type = "zero_inflated")
+  set.seed(123)
+  out2 <- ggpredict(m, "x [0,1]", type = "zero_inflated", vcov = function(x) 4 * vcov(x))
+  expect_equal(out2$std.error / out1$std.error, c(2, 2), tolerance = 0.05)
+  # warnings are no failures
+  vcov_warning <- function(x) {
+    warning("deprecated argument", call. = FALSE)
+    vcov(x)
+  }
+  set.seed(123)
+  expect_warning(
+    {
+      out2 <- ggpredict(m, "x [0,1]", type = "zero_inflated", vcov = vcov_warning)
+    },
+    regex = "deprecated"
+  )
+  expect_equal(out2$conf.high, out1$conf.high, tolerance = 1e-6)
+
+  # predictions do not depend on the order of the focal values
+  out <- ggpredict(m, "x [1,0]", type = "zero_inflated")
+  grid <- data.frame(x = out$x, z = mean(count_data$z))
+  expect_equal(out$predicted, predict(m, newdata = grid, type = "response"), tolerance = 1e-6, ignore_attr = TRUE)
+  expect_equal(out$conf.high[order(out$x)], out1$conf.high, tolerance = 0.05)
+
+  # limits of small rates
+  m <- pscl::zeroinfl(y ~ x + offset(log(exposure)) | x, data = count_data)
+  set.seed(123)
+  out1 <- ggpredict(m, "x [0,1]", type = "zero_inflated", condition = c(exposure = 1))
+  set.seed(123)
+  out2 <- ggpredict(m, "x [0,1]", type = "zero_inflated", condition = c(exposure = 1e6))
+  expect_lt(max(out1$predicted), 1e-4)
+  expect_equal(1e6 * out1$conf.low, out2$conf.low, tolerance = 1e-5)
+
+  # no intervals requested
+  for (type in c("zero_inflated", "zi_prob")) {
+    out <- ggpredict(m, "x [0,1]", type = type, ci_level = NA)
+    expect_null(out$conf.low)
+    expect_equal(out$predicted, ggpredict(m, "x [0,1]", type = type)$predicted, tolerance = 1e-6)
+  }
+
+  # the expected value of negative binomial hurdle models depends on theta
+  skip_if_not_installed("glmmTMB")
+  m <- glmmTMB::glmmTMB(y ~ x, ziformula = ~x, family = glmmTMB::truncated_nbinom2(), data = count_data)
+  expected <- predict(m, newdata = data.frame(x = 0:1), type = "response", se.fit = TRUE)
+  for (separate in c(TRUE, FALSE)) {
+    m <- pscl::hurdle(y ~ x, data = count_data, dist = "negbin", separate = separate)
+    set.seed(123)
+    out <- ggpredict(m, "x [0,1]", type = "zero_inflated", nsim = 5000)
+    expect_equal(out$predicted, expected$fit, tolerance = 1e-2, ignore_attr = TRUE)
+    expect_equal(out$std.error, expected$se.fit, tolerance = 0.05, ignore_attr = TRUE)
+  }
 })

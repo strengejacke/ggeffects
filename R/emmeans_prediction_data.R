@@ -1,36 +1,95 @@
+# Estimated marginal means for the conditional and the zero-inflation part of mixed models,
+# with one row for each combination of the focal terms.
 .emmeans_mixed_zi <- function(
   model,
   data_grid,
   cleaned_terms,
-  ci_level = NULL,
-  bias_correction = FALSE,
-  residual_variance = NULL,
   weights = NULL,
+  components = c("conditional", "zero_inflated"),
   ...
 ) {
+  insight::check_if_installed(
+    "emmeans",
+    "to compute estimated marginal means for zero-inflated models"
+  )
   if (inherits(model, "glmmTMB")) {
-    .ggemmeans_glmmTMB(
-      model,
-      data_grid,
-      cleaned_terms,
-      ci_level,
-      bias_correction,
-      residual_variance,
-      weights = weights,
-      ...
+    part_args <- list(
+      conditional = list(component = "cond"),
+      zero_inflated = list(component = "zi")
     )
   } else {
-    .ggemmeans_MixMod(
-      model,
-      data_grid,
-      cleaned_terms,
-      ci_level,
-      bias_correction,
-      residual_variance,
-      weights = weights,
-      ...
+    part_args <- list(
+      conditional = list(),
+      zero_inflated = list(mode = "zero_part")
     )
   }
+  model_terms <- insight::find_predictors(
+    model,
+    effects = "fixed",
+    component = "all",
+    verbose = FALSE
+  )
+  focal_terms <- expand.grid(
+    data_grid[cleaned_terms],
+    KEEP.OUT.ATTRS = FALSE,
+    stringsAsFactors = TRUE
+  )
+  row_id <- function(x) {
+    do.call(paste, c(lapply(x, as.character), sep = "\r"))
+  }
+
+  parts <- lapply(components, function(part) {
+    vcm <- insight::get_varcov(model, component = part, verbose = FALSE)
+    # `emmeans()` fails for zero-inflation parts of "glmmTMB" models without predictors
+    if (is.null(model_terms[[part]])) {
+      params <- insight::get_parameters(model, effects = "fixed", component = part)
+      return(list(
+        emmean = rep(params$Estimate, nrow(focal_terms)),
+        SE = rep(sqrt(vcm[1, 1]), nrow(focal_terms)),
+        linfct = matrix(1, nrow(focal_terms), 1),
+        V = vcm
+      ))
+    }
+    # "1" returns the overall mean for parts without focal terms
+    specs <- intersect(cleaned_terms, model_terms[[part]])
+    emmeans_args <- c(
+      list(
+        model,
+        specs = if (length(specs)) specs else "1",
+        at = data_grid,
+        weights = weights
+      ),
+      part_args[[part]],
+      list(...)
+    )
+    emm <- suppressWarnings(do.call(emmeans::emmeans, emmeans_args))
+    estimates <- as.data.frame(emm)
+    if (length(specs)) {
+      emm_rows <- row_id(estimates[specs])
+      if (anyDuplicated(emm_rows)) {
+        insight::format_error(
+          "Focal terms are nested in other predictors of the model. Please add these predictors to `terms`."
+        )
+      }
+      rows <- match(row_id(focal_terms[specs]), emm_rows)
+    } else {
+      rows <- rep(1, nrow(focal_terms))
+    }
+    # combinations that do not exist for nested terms are not part of `estimates`
+    displayed <- emm@misc$display
+    if (is.null(displayed)) {
+      displayed <- rep(TRUE, nrow(emm@linfct))
+    }
+    list(
+      emmean = estimates$emmean[rows],
+      SE = estimates$SE[rows],
+      linfct = emm@linfct[which(displayed)[rows], !is.na(emm@bhat), drop = FALSE],
+      # `vcm` has no rows for coefficients that were fixed with the `map` argument
+      V = if (identical(dim(vcm), dim(emm@V))) vcm else emm@V
+    )
+  })
+  names(parts) <- components
+  c(list(focal_terms = focal_terms), parts)
 }
 
 
@@ -112,121 +171,6 @@
       ...
     )
   }
-}
-
-
-.ggemmeans_MixMod <- function(
-  model,
-  data_grid,
-  cleaned_terms,
-  ci_level = NULL,
-  bias_correction = FALSE,
-  residual_variance = NULL,
-  weights = NULL,
-  ...
-) {
-  insight::check_if_installed(
-    "emmeans",
-    "to compute estimated marginal means for MixMod-models"
-  )
-
-  # get additional arguments
-  dot_args <- list(...)
-  # modify sigma, if necessary
-  if (!is.null(residual_variance)) {
-    dot_args$sigma <- sqrt(residual_variance)
-  }
-
-  arg_list <- list(
-    model,
-    specs = cleaned_terms,
-    at = data_grid,
-    level = ci_level,
-    bias.adjust = bias_correction,
-    weights = weights
-  )
-
-  x1 <- as.data.frame(suppressWarnings(do.call(
-    emmeans::emmeans,
-    c(arg_list, dot_args)
-  )))
-
-  arg_list <- list(
-    model,
-    specs = all.vars(stats::formula(model, type = "zi_fixed")),
-    at = data_grid,
-    mode = "zero_part",
-    level = ci_level,
-    bias.adjust = bias_correction
-  )
-
-  x2 <- as.data.frame(suppressWarnings(do.call(
-    emmeans::emmeans,
-    c(arg_list, dot_args)
-  )))
-
-  list(x1 = x1, x2 = x2)
-}
-
-
-.ggemmeans_glmmTMB <- function(
-  model,
-  data_grid,
-  cleaned_terms,
-  ci_level = NULL,
-  bias_correction = FALSE,
-  residual_variance = NULL,
-  weights = NULL,
-  ...
-) {
-  insight::check_if_installed(
-    "emmeans",
-    "to compute estimated marginal means for glmmTMB-models"
-  )
-  # all model variables
-  vars <- insight::find_variables(model)
-  # match variables for conditional model
-  cleaned_terms_cond <- cleaned_terms[cleaned_terms %in% vars$conditional]
-  # match variables for zi model
-  cleaned_terms_zi <- cleaned_terms[cleaned_terms %in% vars$zero_inflated]
-
-  # get additional arguments
-  dot_args <- list(...)
-  # modify sigma, if necessary
-  if (!is.null(residual_variance)) {
-    dot_args$sigma <- sqrt(residual_variance)
-  }
-
-  arg_list <- list(
-    model,
-    specs = cleaned_terms_cond,
-    at = data_grid[cleaned_terms_cond],
-    component = "cond",
-    level = ci_level,
-    bias.adjust = bias_correction,
-    weights = weights
-  )
-
-  x1 <- as.data.frame(suppressWarnings(do.call(
-    emmeans::emmeans,
-    c(arg_list, dot_args)
-  )))
-
-  arg_list <- list(
-    model,
-    specs = cleaned_terms_zi,
-    at = data_grid[cleaned_terms_zi],
-    component = "zi",
-    level = ci_level,
-    bias.adjust = bias_correction
-  )
-
-  x2 <- as.data.frame(suppressWarnings(do.call(
-    emmeans::emmeans,
-    c(arg_list, dot_args)
-  )))
-
-  list(x1 = x1, x2 = x2)
 }
 
 

@@ -52,17 +52,20 @@ withr::with_environment(
       cat1 = sample(LETTERS[1:3], 100, replace = TRUE),
       stringsAsFactors = FALSE
     )
-    m <- suppressMessages(gamlss::gamlss(
+    dat$std1 <<- as.vector(scale(dat$cont1))
+    dat$std2 <<- as.vector(scale(dat$cont2))
+    m1 <- suppressMessages(gamlss::gamlss(
       Y ~ date + scale(cont1) + scale(cont2) + I(scale(cont2)^2) * cat1,
       data = dat
     ))
-    expect_warning(expect_message(
-      predict_response(m, "cont2"),
-      regex = "is used on"
+    m2 <- suppressMessages(gamlss::gamlss(
+      Y ~ date + std1 + std2 + I(std2^2) * cat1,
+      data = dat
     ))
-
-    skip_if(getRversion() > "4.4.2")
-    out <- suppressWarnings(predict_response(m, "cont2", verbose = FALSE))
-    expect_true(all(out$conf.low[1:6] < -170))
+    # same results as for variables that were standardized before fitting the model
+    out1 <- suppressWarnings(predict_response(m1, "cont2"))
+    out2 <- suppressWarnings(predict_response(m2, "std2"))
+    expect_equal(out1$predicted, out2$predicted, tolerance = 1e-4)
+    expect_equal(out1$std.error, out2$std.error, tolerance = 1e-4)
   })
 )

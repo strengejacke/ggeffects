@@ -71,9 +71,11 @@ get_predictions.MixMod <- function(model,
       "mean_subject"
     )
 
+    # `predict()` uses other contrasts than the model if factors are not ordered
+    model_frame <- insight::get_data(model, source = "frame", verbose = FALSE)
     prdat <- stats::predict(
       model,
-      newdata = data_grid,
+      newdata = .restore_ordered_factors(data_grid, model_frame),
       type = prtype,
       type_pred = "response",
       se.fit = se,
@@ -88,7 +90,7 @@ get_predictions.MixMod <- function(model,
     predicted_data$predicted <- prdat$pred
 
 
-    if (model_info$is_zero_inflated && prtype == "mean_subject") {
+    if (se && model_info$is_zero_inflated && prtype == "mean_subject") {
       add.args <- match.call(expand.dots = FALSE)[["..."]]
 
       if ("nsim" %in% names(add.args)) {
@@ -97,26 +99,13 @@ get_predictions.MixMod <- function(model,
         nsim <- 1000
       }
 
-      model_frame <- insight::get_data(model, source = "frame", verbose = FALSE)
-      clean_terms <- .clean_terms(terms)
-
-      newdata <- .data_grid(
-        model = model,
-        model_frame = model_frame,
-        terms = terms,
-        typical = typical,
-        factor_adjustment = FALSE,
-        show_pretty_message = FALSE,
-        condition = condition
-      )
-
       # Since the zero inflation and the conditional model are working in "opposite
       # directions", confidence intervals can not be derived directly  from the
       # "predict()"-function. Thus, confidence intervals for type = "zero_inflated" are
       # based on quantiles of simulated draws from a multivariate normal distribution
       # (see also _Brooks et al. 2017, pp.391-392_ for details).
 
-      prdat.sim <- .simulate_zi_predictions(model, newdata, nsim, terms, typical, condition)
+      prdat.sim <- .simulate_zi_predictions(model, data_grid, nsim)
 
       if (is.null(prdat.sim) || inherits(prdat.sim, c("error", "warning"))) {
         insight::print_color("Error: Confidence intervals could not be computed.\n", "red")
@@ -128,16 +117,9 @@ get_predictions.MixMod <- function(model,
         predicted_data$conf.low <- NA
         predicted_data$conf.high <- NA
       } else {
-        # we need two data grids here: one for all combination of levels from the
-        # model predictors ("newdata"), and one with the current combinations only
-        # for the terms in question ("data_grid"). "sims" has always the same
-        # number of rows as "newdata", but "data_grid" might be shorter. So we
-        # merge "data_grid" and "newdata", add mean and quantiles from "sims"
-        # as new variables, and then later only keep the original observations
-        # from "data_grid" - by this, we avoid unequal row-lengths.
-
-        sims <- exp(prdat.sim$cond) * (1 - stats::plogis(prdat.sim$zi))
-        predicted_data <- .join_simulations(data_grid, newdata, prdat, sims, ci, clean_terms)
+        predicted_data <- .add_simulated_intervals(data_grid, prdat$pred, prdat.sim, ci)
+        prdat$se.fit <- predicted_data$std.error
+        predicted_data <- .remove_column(predicted_data, "std.error")
       }
     } else if (.obj_has_name(prdat, "upp")) {
       predicted_data$conf.low <- prdat$low

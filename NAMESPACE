@@ -138,3 +138,4 @@ importFrom(insight,
   print_html,
   print_md
 )
+importFrom(reformulas,nobars)

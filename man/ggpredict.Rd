@@ -202,7 +202,10 @@ the \code{terms}-argument (for more details, see \href{https://strengejacke.gith
 \item \code{"zi_prob"}
 
 Returns the predicted zero-inflation probability, i.e. probability of a
-structural or "true" zero.
+structural or "true" zero. For models of class \code{hurdle}, this is the same
+value as \code{predict(type = "zero")}, i.e. the probability of a non-zero
+count, divided by the probability of a non-zero count according to the
+count component. This ratio can be larger than 1.
 \item \code{"simulate"}
 
 Predicted values and confidence resp. prediction intervals are based on
