@@ -136,3 +136,30 @@ test_that("subsets keep the untransformed predictions of their rows", {
   expect_equal(pooled2$predicted, pooled$predicted[2:3], tolerance = 1e-6)
   expect_equal(pooled2$conf.low, pooled$conf.low[2:3], tolerance = 1e-6)
 })
+
+test_that("response-scale standard errors for pooled predictions of different data sets", {
+  pooled <- function(fit_model) {
+    pool_predictions(lapply(1:5, function(i) {
+      set.seed(i)
+      imputed <- mtcars
+      imputed$hp[1:10] <- sample(mtcars$hp, 10)
+      ggpredict(fit_model(imputed), "wt [2,3,4]")
+    }))
+  }
+  out <- pooled(function(d) lm(log(mpg) ~ wt + hp, data = d))
+  resp <- as.data.frame(out, se_scale = "response")
+  expect_equal(resp$std.error, out$predicted * out$std.error, tolerance = 1e-4)
+
+  out <- pooled(function(d) glm(am ~ wt + hp, data = d, family = binomial()))
+  resp <- as.data.frame(out, se_scale = "response")
+  expect_equal(resp$std.error, out$predicted * (1 - out$predicted) * out$std.error, tolerance = 1e-4)
+})
+
+test_that("response-scale standard errors with missing predictions", {
+  skip_if_not_installed("emmeans")
+  cars_factors <- transform(mtcars, cyl = factor(cyl), gear = factor(gear))
+  out <- ggemmeans(lm(log(mpg) ~ cyl * gear, data = cars_factors), c("cyl", "gear"))
+  expect_true(anyNA(out$predicted))
+  resp <- as.data.frame(out, se_scale = "response")
+  expect_equal(resp$std.error, out$predicted * out$std.error, tolerance = 1e-4)
+})

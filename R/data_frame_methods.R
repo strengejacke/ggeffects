@@ -17,7 +17,8 @@
 #' of the back-transformation is applied as well, using the same delta method
 #' as in [test_predictions()]. Standard errors are returned unchanged, with a
 #' warning, if they cannot be transformed (e.g. for bias-corrected marginal
-#' predictions). Confidence intervals are not changed.
+#' predictions). Averaged predictions of some models, e.g. `glm()`, have no
+#' standard errors. Confidence intervals are not changed.
 #' @inheritParams base::as.data.frame
 #' @examplesIf requireNamespace("emmeans", quietly = TRUE)
 #' fit <- lm(mpg ~ wt + hp, data = mtcars)

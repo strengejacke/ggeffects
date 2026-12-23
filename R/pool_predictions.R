@@ -165,6 +165,8 @@ pool_predictions <- function(x, ...) {
 
   # backtransform
   pooled_predictions$predicted <- link_inv(pooled_predictions$predicted)
+  # the attribute still has the values of the first set of predictions
+  attr(pooled_predictions, "untransformed_predictions") <- pooled_predictions$predicted
 
   # backtransform response
   if (back_transform) {

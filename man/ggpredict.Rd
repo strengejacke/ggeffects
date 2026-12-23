@@ -119,7 +119,8 @@ predictions were back-transformed (\code{back_transform = TRUE}), the derivative
 of the back-transformation is applied as well, using the same delta method
 as in \code{\link[=test_predictions]{test_predictions()}}. Standard errors are returned unchanged, with a
 warning, if they cannot be transformed (e.g. for bias-corrected marginal
-predictions). Confidence intervals are not changed.}
+predictions). Averaged predictions of some models, e.g. \code{glm()}, have no
+standard errors. Confidence intervals are not changed.}
 
 \item{model}{A model object, or a list of model objects.}
 
