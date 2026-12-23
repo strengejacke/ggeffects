@@ -46,3 +46,12 @@ test_that("ggpredict", {
   p <- ggemmeans(m, "GD")
   expect_equal(p$conf.low, c(0.35636, 0.45329, 0.54815, 0.63206, 0.701, 0.80427), tolerance = 1e-2)
 })
+
+test_that("ggemmeans, transformed response", {
+  GasolineYield$percent <- 100 * GasolineYield$yield
+  m2 <- betareg::betareg(I(percent / 100) ~ batch + temp, data = GasolineYield)
+  out1 <- ggemmeans(m1, "temp [250,350]")
+  out2 <- ggemmeans(m2, "temp [250,350]", back_transform = FALSE)
+  expect_equal(out1$predicted, out2$predicted, tolerance = 1e-4)
+  expect_equal(out1$conf.low, out2$conf.low, tolerance = 1e-4)
+})

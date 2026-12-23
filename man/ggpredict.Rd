@@ -15,7 +15,8 @@
   optional = FALSE,
   ...,
   stringsAsFactors = FALSE,
-  terms_to_colnames = FALSE
+  terms_to_colnames = FALSE,
+  se_scale = c("link", "response")
 )
 
 ggaverage(
@@ -104,6 +105,22 @@ scale instead of predicted probabilities for each response level.}
 \item{terms_to_colnames}{Logical. Supply this argument to \code{as.data.frame()}
 after computing predictions. When \code{TRUE}, standardized column names such as
 \code{"x"}, \code{"group"}, and \code{"facet"} use the focal predictor names from \code{terms}.}
+
+\item{se_scale}{Scale of the column \code{std.error} in the data frame returned
+by \code{as.data.frame()}. \code{"link"} (default) returns the standard errors as
+stored. These are on the link scale for non-Gaussian models, except for
+averaged or simulated predictions, e.g. with \code{margin = "empirical"} or
+\code{type = "zero_inflated"}. \code{"response"} returns standard errors on the
+response scale. Link-scale standard errors are transformed with the delta
+method, i.e. the standard error is multiplied by the derivative of the
+inverse link function at the predicted value (for a logit link,
+\code{se * p * (1 - p)}). If the response was transformed (e.g. \code{log(y)}) and
+predictions were back-transformed (\code{back_transform = TRUE}), the derivative
+of the back-transformation is applied as well, using the same delta method
+as in \code{\link[=test_predictions]{test_predictions()}}. Standard errors are returned unchanged, with a
+warning, if they cannot be transformed (e.g. for bias-corrected marginal
+predictions). Averaged predictions of some models, e.g. \code{glm()}, have no
+standard errors. Confidence intervals are not changed.}
 
 \item{model}{A model object, or a list of model objects.}
 
@@ -342,8 +359,10 @@ A data frame (with \code{ggeffects} class attribute) with consistent data column
 \item \code{"x"}: the values of the first term in \code{terms}, used as x-position in plots.
 \item \code{"predicted"}: the predicted values of the response, used as y-position in plots.
 \item \code{"std.error"}: the standard error of the predictions. \emph{Note that the standard
-errors are always on the link-scale, and not back-transformed for non-Gaussian
-models!}
+errors are usually on the link-scale, and not back-transformed for non-Gaussian
+models! Averaged or simulated predictions, e.g. for \code{margin = "empirical"} or
+\code{type = "zero_inflated"}, have standard errors on the response scale. The
+attribute \code{standard_error_scale} is either \code{"link"} or \code{"response"}.}
 \item \code{"conf.low"}: the lower bound of the confidence interval for the predicted values.
 \item \code{"conf.high"}: the upper bound of the confidence interval for the predicted values.
 \item \code{"group"}: the grouping level from the second term in \code{terms}, used as

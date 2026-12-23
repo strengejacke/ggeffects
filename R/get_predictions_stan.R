@@ -161,6 +161,7 @@ get_predictions.stanreg <- function(model,
     data_grid$predicted <- vapply(prdat, stats::median, numeric(1))
     # standard errors, in this case we use the median absolute deviation
     attr(data_grid, "std.error") <- vapply(prdat, stats::mad, numeric(1))
+    attr(data_grid, "standard_error_scale") <- "response"
   }
 
 

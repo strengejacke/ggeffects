@@ -193,6 +193,7 @@ get_predictions.mclogit <- function(model,
 
     # copy standard errors
     attr(data_grid, "std.error") <- prdat$se.fit
+    attr(data_grid, "standard_error_scale") <- "response"
   } else {
     # copy predictions
     data_grid$predicted <- as.vector(prdat)
