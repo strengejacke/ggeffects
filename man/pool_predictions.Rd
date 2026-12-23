@@ -23,7 +23,9 @@ Averaging of parameters follows Rubin's rules (\emph{Rubin, 1987, p. 76}).
 Pooling is applied to the predicted values on the scale of the \emph{linear predictor},
 not on the response scale, in order to have accurate pooled estimates and
 standard errors. The final pooled predicted values are then transformed to
-the response scale, using \code{\link[insight:link_inverse]{insight::link_inverse()}}.
+the response scale, using \code{\link[insight:link_inverse]{insight::link_inverse()}}. Standard errors that
+refer to the response scale, e.g. for \code{margin = "empirical"}, are converted
+to the scale of the linear predictor with the delta method.
 For binomial-logit predictions integrated over a normal random intercept,
 pooling uses the marginal logit and its delta-method standard error,
 holding each fitted intercept standard deviation fixed.

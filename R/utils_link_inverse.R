@@ -16,6 +16,66 @@
 }
 
 
+# prediction types on the scale of the linear predictor
+.linear_predictor_types <- c(
+  "latent", "linear", "linear.predictor", "link", "linpred", "lp", "utility", "xb", "zlink"
+)
+
+
+# Link functions for the predicted values. These differ from the link functions of
+# the model for zero-inflation probabilities, or for predictions that are not
+# transformed to the response scale.
+.prediction_link <- function(model,
+                             model_info = NULL,
+                             type = NULL,
+                             margin = NULL,
+                             latent = FALSE,
+                             bias_correction = FALSE) {
+  is_zero_inflated <- isTRUE(model_info$is_zero_inflated)
+  link <- NULL
+  if (isTRUE(latent) || isTRUE(type %in% .linear_predictor_types)) {
+    link <- "identity"
+  } else if (is_zero_inflated && isTRUE(type %in% c("zi_prob", "zprob", "zero"))) {
+    # for hurdle models from "pscl", `predict()` returns ratios, not probabilities
+    if (inherits(model, "hurdle") && !identical(margin, "marginalmeans")) {
+      link <- "log"
+    } else if (inherits(model, "zeroinfl")) {
+      link <- model$link
+    } else if (inherits(model, c("hurdle", "glmmTMB", "MixMod"))) {
+      link <- "logit"
+    }
+  } else if (isTRUE(model_info$is_multinomial)) {
+    # the link functions of these models need the probabilities of all response levels
+    link <- "logit"
+    # sequential models from package "VGAM", e.g. "probitlink(P[Y>j|Y>=j])"
+    vgam_link <- sub("link\\(.*$", "", model_info$link_function)
+    if (inherits(model, "vglm") && isTRUE(vgam_link %in% c("probit", "cauchit", "cloglog"))) {
+      link <- vgam_link
+    }
+  } else if (inherits(model, "coxph") && !identical(margin, "marginalmeans") && !isTRUE(type == "survival")) {
+    # hazard ratios and cumulative hazards
+    link <- "log"
+  }
+  if (is.null(link)) {
+    list(
+      linkfun = insight::link_function(model),
+      linkinv = .link_inverse(model, bias_correction = bias_correction)
+    )
+  } else {
+    stats::make.link(link)
+  }
+}
+
+
+# convert standard errors from the response to the link-scale (delta method)
+.link_scale_std_error <- function(std_error, predicted, link_function, link_inverse) {
+  eta <- link_function(predicted)
+  h <- 1e-6 * pmax(1, abs(eta))
+  slope <- (link_inverse(eta + h) - link_inverse(eta - h)) / (2 * h)
+  std_error / abs(slope)
+}
+
+
 .glmmTMB_logit_link_inverse <- function(model, model_info, type, sigma) {
   is_logit <- identical(model_info$link_function, "logit")
   if (!identical(model_info$family, "binomial") || !is_logit || isTRUE(model_info$is_zero_inflated)) {

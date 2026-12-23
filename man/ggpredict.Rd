@@ -357,8 +357,10 @@ A data frame (with \code{ggeffects} class attribute) with consistent data column
 \item \code{"x"}: the values of the first term in \code{terms}, used as x-position in plots.
 \item \code{"predicted"}: the predicted values of the response, used as y-position in plots.
 \item \code{"std.error"}: the standard error of the predictions. \emph{Note that the standard
-errors are always on the link-scale, and not back-transformed for non-Gaussian
-models!}
+errors are usually on the link-scale, and not back-transformed for non-Gaussian
+models! Averaged or simulated predictions, e.g. for \code{margin = "empirical"} or
+\code{type = "zero_inflated"}, have standard errors on the response scale. The
+attribute \code{standard_error_scale} is either \code{"link"} or \code{"response"}.}
 \item \code{"conf.low"}: the lower bound of the confidence interval for the predicted values.
 \item \code{"conf.high"}: the upper bound of the confidence interval for the predicted values.
 \item \code{"group"}: the grouping level from the second term in \code{terms}, used as

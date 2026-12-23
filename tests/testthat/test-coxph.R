@@ -54,3 +54,38 @@ test_that("ggpredict", {
   expect_equal(head(p$x, 10), c(1, 1, 1, 1, 1, 1, 1, 1, 140, 140), tolerance = 1e-2)
   expect_equal(head(p$predicted, 10), c(0, 0, 0, 0, 0, 0, 0, 0, 0, 0), tolerance = 1e-2)
 })
+
+test_that("ggpredict, vcov and prediction intervals", {
+  m2 <- survival::coxph(survival::Surv(time, status) ~ age + ph.ecog + strata(sex), data = lung2)
+  columns <- c("predicted", "std.error", "conf.low", "conf.high")
+  for (m in list(m1, m2)) {
+    out <- as.data.frame(ggpredict(m, "age [50,75]"))
+    expect_equal(as.data.frame(ggpredict(m, "age [50,75]", vcov = vcov(m)))[columns], out[columns], tolerance = 1e-6)
+    out2 <- ggpredict(m, "age [50,75]", vcov = 4 * vcov(m))
+    expect_equal(out2$std.error, 2 * out$std.error, tolerance = 1e-6)
+    expect_equal(out2$conf.high, exp(log(out$predicted) + 2 * qnorm(0.975) * out$std.error), tolerance = 1e-6)
+    out3 <- ggpredict(m, "age [50,75]", interval = "prediction")
+    expect_equal(as.data.frame(out3)[columns], out[columns], tolerance = 1e-6)
+  }
+})
+
+test_that("ggpredict and ggemmeans, vcov with other order or size, and prediction intervals", {
+  V <- vcov(m1)
+  out <- ggpredict(m1, "age [50,75]", vcov = V)
+  expect_equal(ggpredict(m1, "age [50,75]", vcov = V[4:1, 4:1])$std.error, out$std.error, tolerance = 1e-6)
+  rownames(V) <- NULL
+  expect_equal(ggpredict(m1, "age [50,75]", vcov = V)$std.error, out$std.error, tolerance = 1e-6)
+  # predictions without intervals if the matrix has another size
+  expect_message(out2 <- ggpredict(m1, "age [50,75]", vcov = V[1:2, 1:2]), regex = "Could not compute")
+  expect_equal(out2$predicted, out$predicted, tolerance = 1e-6)
+  expect_null(out2$conf.low)
+  # predictions without intervals consider the offset
+  lung_offset <- transform(lung2, risk = seq_along(age) / 100)
+  m <- survival::coxph(survival::Surv(time, status) ~ age + offset(risk), data = lung_offset)
+  out <- ggpredict(m, "age [50,75]", ci_level = NA)
+  expect_equal(out$predicted, ggpredict(m, "age [50,75]")$predicted, tolerance = 1e-6)
+  # no prediction intervals for hazard ratios
+  skip_if_not_installed("emmeans")
+  out1 <- ggemmeans(m1, "age [50,75]", interval = "prediction")
+  expect_equal(out1$conf.low, ggemmeans(m1, "age [50,75]")$conf.low, tolerance = 1e-6)
+})
