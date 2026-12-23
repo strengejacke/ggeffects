@@ -194,6 +194,11 @@ get_predictions.default <- function(model,
 
 
 .get_df <- function(model) {
+  # for these models, `get_df()` returns the degrees of freedom of the chi-squared
+  # distribution, which must not be used for the t-distribution
+  if (identical(.safe(insight::find_statistic(model)), "chi-squared statistic")) {
+    return(Inf)
+  }
   dof <- .safe(unique(insight::get_df(model, type = "wald", verbose = FALSE)), Inf)
   if (length(dof) > 1) {
     dof <- Inf
