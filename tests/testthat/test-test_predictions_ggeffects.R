@@ -349,3 +349,39 @@ test_that("test_predictions, engine ggeffects, transformed response", {
     expect_equal(out$conf.high, ref$upper.CL, tolerance = 1e-4, ignore_attr = TRUE)
   }
 })
+
+test_that("test_predictions, engine ggeffects, four focal terms", {
+  set.seed(123)
+  d <- expand.grid(a = c("a1", "a2"), b = c("b1", "b2"), c = c("c1", "c2"), e = c("e1", "e2"))
+  d <- d[rep(seq_len(nrow(d)), each = 5), ]
+  d$y <- rnorm(nrow(d)) + as.numeric(d$a) + 2 * as.numeric(d$e)
+  m <- lm(y ~ a * b * c * e, data = d)
+  pr <- ggpredict(m, c("a", "b", "c", "e"))
+  out <- test_predictions(pr, engine = "ggeffects")
+  # 16 cells give 120 pairwise comparisons
+  expect_identical(nrow(out), 120L)
+  # contrast of first and last cell
+  key <- out$a == "a1-a2" & out$b == "b1-b2" & out$c == "c1-c2" & out$e == "e1-e2"
+  p1 <- pr$predicted[pr$x == "a1" & pr$group == "b1" & pr$facet == "c1" & pr$panel == "e1"]
+  p2 <- pr$predicted[pr$x == "a2" & pr$group == "b2" & pr$facet == "c2" & pr$panel == "e2"]
+  expect_equal(out$Contrast[key], p1 - p2, tolerance = 1e-6)
+})
+
+test_that("test_predictions, engine ggeffects, focal term named group", {
+  data(mtcars)
+  mtcars$group <- mtcars$wt
+  m <- lm(mpg ~ group * hp, data = mtcars)
+  pr <- ggpredict(m, c("group [2,3]", "hp [100,200]"))
+  out <- as.data.frame(pr, terms_to_colnames = TRUE)
+  expect_named(out, c("group", "predicted", "std.error", "conf.low", "conf.high", "hp"))
+  out <- test_predictions(pr, engine = "ggeffects")
+  expect_identical(out$group, c("2-2", "2-3", "2-3", "2-3", "3-2", "3-3"))
+  expect_equal(out$Contrast[1], pr$predicted[1] - pr$predicted[2], tolerance = 1e-6)
+  # one focal term
+  m <- glm(vs ~ group, data = mtcars, family = binomial())
+  pr <- ggpredict(m, "group [2,3]")
+  out <- as.data.frame(pr, terms_to_colnames = TRUE)
+  expect_named(out, c("group", "predicted", "std.error", "conf.low", "conf.high"))
+  out <- test_predictions(pr, engine = "ggeffects")
+  expect_equal(out$Contrast, pr$predicted[1] - pr$predicted[2], tolerance = 1e-6)
+})

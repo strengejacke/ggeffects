@@ -263,16 +263,11 @@
   })
   # now we iterate over all pairs and try to find the corresponding predictions
   out <- do.call(rbind, lapply(seq_len(nrow(pairs_data[[1]])), function(i) {
-    pos1 <- predictions[[focal_terms[1]]] == pairs_data[[1]][i, 1]
-    pos2 <- predictions[[focal_terms[1]]] == pairs_data[[2]][i, 1]
-
-    if (length(focal_terms) > 1) {
-      pos1 <- pos1 & predictions[[focal_terms[2]]] == pairs_data[[1]][i, 2]
-      pos2 <- pos2 & predictions[[focal_terms[2]]] == pairs_data[[2]][i, 2]
-    }
-    if (length(focal_terms) > 2) {
-      pos1 <- pos1 & predictions[[focal_terms[3]]] == pairs_data[[1]][i, 3]
-      pos2 <- pos2 & predictions[[focal_terms[3]]] == pairs_data[[2]][i, 3]
+    pos1 <- rep(TRUE, nrow(predictions))
+    pos2 <- rep(TRUE, nrow(predictions))
+    for (j in seq_along(focal_terms)) {
+      pos1 <- pos1 & predictions[[focal_terms[j]]] == pairs_data[[1]][i, j]
+      pos2 <- pos2 & predictions[[focal_terms[j]]] == pairs_data[[2]][i, j]
     }
     # once we have found the correct rows for the pairs, we can calculate
     # the contrast. We need the predicted values first
