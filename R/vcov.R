@@ -273,7 +273,7 @@ vcov.ggeffects <- function(object,
       function(i) droplevels(as.factor(predictions[[i]]))
     )
     for (i in seq_along(other_terms)) {
-      # factors can have value labels instead of values in the predictions
+      # numeric variables can have value labels instead of values in the predictions
       if (
         !all(levels(grid_values[[i]]) %in% levels(prediction_values[[i]])) &&
           nlevels(grid_values[[i]]) == nlevels(prediction_values[[i]])

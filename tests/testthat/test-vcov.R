@@ -262,7 +262,6 @@ test_that("rows of vcov() are in the order of the predictions", {
   # models and arguments with standard errors from the covariance matrix
   d_order <- mtcars
   d_order$gear <- factor(d_order$gear, labels = c("three", "four", "five"))
-  attr(d_order$gear, "labels") <- c(A = "three", B = "four", C = "five")
   focal <- c("wt [2,3]", "hp [100,200]", "qsec [20,16]", "gear [five,three]")
   m <- lm(mpg ~ wt * hp + qsec + gear, data = d_order)
   for (i in list(focal, focal[-3])) {
@@ -275,6 +274,22 @@ test_that("rows of vcov() are in the order of the predictions", {
   skip_if_not_installed("nlme")
   m <- nlme::gls(mpg ~ wt * hp + qsec + gear, data = d_order)
   out <- ggpredict(m, focal, verbose = FALSE)
+  expect_equal(sqrt(diag(vcov(out))), out$std.error, tolerance = 1e-6, ignore_attr = TRUE)
+})
+
+
+test_that("rows of vcov() are in the order of the predictions, value labels", {
+  skip_if_not_installed("haven")
+  skip_if_not_installed("sjlabelled")
+  data(efc, package = "ggeffects")
+  m <- lm(barthtot ~ c12hour * neg_c_7 + c172code, data = efc)
+  out <- ggpredict(
+    m,
+    c("c12hour [20,100]", "neg_c_7 [10,20]", "c172code [3,1]"),
+    vcov = stats::vcov(m),
+    verbose = FALSE
+  )
+  expect_true(any(grepl("low level of education", levels(out$facet), fixed = TRUE)))
   expect_equal(sqrt(diag(vcov(out))), out$std.error, tolerance = 1e-6, ignore_attr = TRUE)
 })
 
